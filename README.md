@@ -61,8 +61,8 @@ Needs an API key of App Store Connect, kept as an account of Meerkat (Settings, 
    team keys.
 2. Generate an API key with the access *Developer*. The plugin only reads with it.
 3. Download the key. Apple offers the `.p8` file once.
-4. In the settings of the widget, choose *New account* in the field *Account*, then that file, and
-   enter the *Issuer ID* from the top of the page in App Store Connect and the *Key ID* of the key.
+4. In the settings of the widget, choose *New account* at *Account*, then that file, and enter
+   the *Issuer ID* from the top of the page in App Store Connect and the *Key ID* of the key.
 5. *Test connection* says how many apps the key sees.
 
 A key that version 1.1 stored is handed over to an account named *App Store Connect* the first

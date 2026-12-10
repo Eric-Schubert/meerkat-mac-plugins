@@ -1,9 +1,5 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
-using Avalonia.Controls;
 using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 
 namespace EsSoftware.Ports;
@@ -78,13 +74,28 @@ internal sealed class PortsWidgetSettings : IWidgetSettings
 
     public string Description => "Which of your programs listen on which port, and the ports that must never be silent.";
 
-    public string OptionsTitle => "Show";
-
     public IReadOnlyList<WidgetOption> Options =>
     [
+        new WidgetListOption
+        {
+            Title = "Ports to watch",
+            Hint = "The ports your work depends on, such as 5432 for a local Postgres. When nothing listens on one of them, Meerkat shows an error in the status bar until it is back.",
+            Columns = [new WidgetListColumn("Port") { IsCode = true, IsShort = true }, new WidgetListColumn("Name")],
+            Get = () => [.. _source.Current.Watched.Select(watched => (IReadOnlyList<string>)[Number(watched.Port), watched.Name])],
+            Add = Watch,
+            Remove = index =>
+            {
+                var watched = _source.Current.Watched.ToList();
+                if (index >= 0 && index < watched.Count)
+                {
+                    watched.RemoveAt(index);
+                    _source.Update(new PortsSettings { Watched = watched, ShowAll = _source.Current.ShowAll });
+                }
+            },
+        },
         new WidgetToggleOption
         {
-            Title = "Ports the system hands out",
+            Title = "Show ports the system hands out",
             Hint = string.Create(
                 CultureInfo.InvariantCulture,
                 $"Ports {_handedOut.First} to {_handedOut.Last}, which the system gives to a program that asks for any port. Apps mostly use them to talk to their own helpers. A port you watch is shown wherever it is."),
@@ -100,65 +111,24 @@ internal sealed class PortsWidgetSettings : IWidgetSettings
         },
     ];
 
-    public Control CreateSection() => new PortsSettingsView { DataContext = new PortsSettingsViewModel(_source) };
-}
+    private static string Number(int port) => port.ToString(CultureInfo.InvariantCulture);
 
-public sealed partial class PortsSettingsViewModel : ObservableObject
-{
-    private readonly PortsSettingsSource _source;
-
-    [ObservableProperty]
-    private string _newPort = string.Empty;
-
-    [ObservableProperty]
-    private string _newName = string.Empty;
-
-    [ObservableProperty]
-    private string? _error;
-
-    internal PortsSettingsViewModel(PortsSettingsSource source)
+    private string? Watch(IReadOnlyList<string> entry)
     {
-        _source = source;
-        foreach (var watched in source.Current.Watched.OrderBy(watched => watched.Port))
+        var text = entry.Count > 0 ? entry[0].Trim().TrimStart(':') : string.Empty;
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
         {
-            Watched.Add(watched);
-        }
-    }
-
-    public ObservableCollection<WatchedPort> Watched { get; } = [];
-
-    [RelayCommand]
-    private void Add()
-    {
-        if (!int.TryParse(NewPort.Trim().TrimStart(':'), NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
-        {
-            Error = "A port is a number from 1 to 65535.";
-            return;
+            return "A port is a number from 1 to 65535.";
         }
 
-        if (Watched.Any(watched => watched.Port == port))
+        if (_source.Current.Watched.Any(watched => watched.Port == port))
         {
-            Error = $"Port {port.ToString(CultureInfo.InvariantCulture)} is watched already.";
-            return;
+            return $"Port {Number(port)} is watched already.";
         }
 
-        var name = NewName.Trim();
-        var entry = new WatchedPort { Port = port, Name = name.Length == 0 ? $"Port {port.ToString(CultureInfo.InvariantCulture)}" : name };
-        var index = Watched.TakeWhile(watched => watched.Port < port).Count();
-        Watched.Insert(index, entry);
-        Error = null;
-        NewPort = string.Empty;
-        NewName = string.Empty;
-        Store();
+        var name = entry.Count > 1 ? entry[1].Trim() : string.Empty;
+        var added = new WatchedPort { Port = port, Name = name.Length == 0 ? $"Port {Number(port)}" : name };
+        _source.Update(new PortsSettings { Watched = [.. _source.Current.Watched, added], ShowAll = _source.Current.ShowAll });
+        return null;
     }
-
-    [RelayCommand]
-    private void Remove(WatchedPort watched)
-    {
-        Watched.Remove(watched);
-        Store();
-    }
-
-    private void Store() =>
-        _source.Update(new PortsSettings { Watched = [.. Watched], ShowAll = _source.Current.ShowAll });
 }

@@ -85,11 +85,6 @@ public sealed class HomebrewAndPortsViewTests
         Assert.Contains("postgres · Postgres", texts);
         Assert.Contains("1 more port from 49152 to 65535", texts);
         window.Close();
-
-        var settingsWindow = Headless.Show(new PortsWidgetSettings(settings).CreateSection(), height: 300);
-        Headless.Capture(settingsWindow, "ports-settings");
-        Assert.Contains(":6379", settingsWindow.Texts());
-        settingsWindow.Close();
     });
 
     private sealed class MemorySettingsStore : IWidgetSettingsStore

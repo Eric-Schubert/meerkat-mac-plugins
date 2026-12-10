@@ -1,6 +1,4 @@
-using Avalonia.Controls;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using Avalonia.Threading;
 using EsSoftware.MacDev;
 using Meerkat.Abstractions;
 using Meerkat.Abstractions.Accounts;
@@ -110,123 +108,80 @@ internal sealed class AscSettingsSource
     }
 }
 
-internal sealed class AscWidgetSettings(AscSettingsSource source, AscClient client, IOverlayCommands commands) : IWidgetSettings
-{
-    public string Description => "What App Store Connect says about your apps: review results, TestFlight builds and Xcode Cloud runs.";
-
-    public Control CreateSection()
-    {
-        var viewModel = new AppStoreConnectSettingsViewModel(source, client, commands);
-        viewModel.TestOnOpen();
-        return new AppStoreConnectSettingsView { DataContext = viewModel };
-    }
-}
-
-public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
+internal sealed class AscWidgetSettings : IWidgetSettings
 {
     internal static readonly Uri KeysPage = new("https://appstoreconnect.apple.com/access/integrations/api");
 
     private readonly AscSettingsSource _source;
     private readonly AscClient _client;
-    private readonly IOverlayCommands? _commands;
 
-    [ObservableProperty]
-    private string? _accountId;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectionText), nameof(IsConnected))]
-    private string? _testResult;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConnected))]
-    private bool _testFailed;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectionText), nameof(IsConnected))]
-    private bool _isTesting;
-
-    internal AppStoreConnectSettingsViewModel(AscSettingsSource source, AscClient client, IOverlayCommands? commands = null)
+    public AscWidgetSettings(AscSettingsSource source, AscClient client)
     {
         _source = source;
         _client = client;
-        _commands = commands;
-        _accountId = source.AccountId;
+        source.Changed += (_, _) =>
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() => Changed?.Invoke(this, EventArgs.Empty));
+            }
+        };
     }
 
-    public Task Testing { get; private set; } = Task.CompletedTask;
+    public event EventHandler? Changed;
 
-    public IMeerkatAccounts Accounts => _source.Accounts;
+    public string Description => "What App Store Connect says about your apps: review results, TestFlight builds and Xcode Cloud runs.";
 
-    public IReadOnlyList<string> IdLabels => AscSettingsSource.IdLabels;
-
-    public string Purpose => "App Store Connect reads review results, builds and Xcode Cloud runs with this account.";
-
-    public bool CanOpenKeysPage => _commands is not null;
-
-    public bool HasAccount => _source.HasAccount;
-
-    public string ConnectionText => IsTesting
-        ? "Connecting …"
-        : TestResult ?? (HasAccount ? "Not tested yet" : "No account chosen");
-
-    public bool IsConnected => !IsTesting && !TestFailed && TestResult is not null;
-
-    internal void TestOnOpen()
-    {
-        if (_source.Credentials is not null)
+    public IReadOnlyList<WidgetOption> Options =>
+    [
+        new WidgetAccountOption
         {
-            Testing = TestConnectionAsync();
-        }
-    }
-
-    partial void OnAccountIdChanged(string? value)
-    {
-        _source.Choose(value);
-        TestFailed = false;
-        TestResult = null;
-        OnPropertyChanged(nameof(HasAccount));
-        OnPropertyChanged(nameof(ConnectionText));
-        TestConnectionCommand.NotifyCanExecuteChanged();
-        if (_source.Credentials is not null)
+            Title = "Account",
+            Hint = "An API key of App Store Connect, with its Issuer ID and Key ID. Meerkat sends requests signed with it to api.appstoreconnect.apple.com and nowhere else.",
+            Kind = AccountKind.KeyFile,
+            IdLabels = AscSettingsSource.IdLabels,
+            Get = () => _source.AccountId,
+            Set = _source.Choose,
+        },
+        new WidgetActionOption
         {
-            Testing = TestConnectionAsync();
-        }
-    }
-
-    [RelayCommand]
-    private void OpenKeysPage() => _commands?.OpenUrl(KeysPage);
-
-    [RelayCommand(CanExecute = nameof(HasAccount))]
-    private async Task TestConnectionAsync()
-    {
-        var credentials = _source.Credentials;
-        if (credentials is null)
+            Title = "Connection",
+            Hint = "Asks App Store Connect which apps the key sees.",
+            Label = "Test connection",
+            Run = TestAsync,
+        },
+        new WidgetActionOption
         {
-            TestFailed = true;
-            TestResult = HasAccount
+            Title = "Where to get a key",
+            Hint = "In App Store Connect, open Users and Access, then Integrations, then Team Keys, and generate a key with the access Developer; Meerkat only reads with it. Apple offers the .p8 file once. Add it above as a new account.",
+            Label = "Open App Store Connect",
+            Url = KeysPage,
+        },
+    ];
+
+    internal async Task<WidgetActionResult> TestAsync(CancellationToken cancellationToken)
+    {
+        if (_source.Credentials is not { } credentials)
+        {
+            return WidgetActionResult.Failure(_source.HasAccount
                 ? "The keyring holds no key for this account. Enter it again on the page Accounts."
-                : "Choose an account first.";
-            return;
+                : "Choose an account first.");
         }
 
-        IsTesting = true;
-        TestResult = null;
         try
         {
-            var apps = await _client.ListAppsAsync(credentials, CancellationToken.None);
-            TestFailed = false;
-            TestResult = apps.Count == 0
+            var apps = await _client.ListAppsAsync(credentials, cancellationToken);
+            return WidgetActionResult.Success(apps.Count == 0
                 ? "Connected. The key sees no apps yet."
-                : $"Connected. The key sees {Format.Plural(apps.Count, "app")}.";
+                : $"Connected. The key sees {Format.Plural(apps.Count, "app")}.");
         }
         catch (AscException exception)
         {
-            TestFailed = true;
-            TestResult = exception.Message;
-        }
-        finally
-        {
-            IsTesting = false;
+            return WidgetActionResult.Failure(exception.Message);
         }
     }
 }

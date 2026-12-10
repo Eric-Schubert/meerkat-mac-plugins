@@ -24,7 +24,7 @@ public sealed class AppStoreConnectWidget : IOverlayWidget
         settings.Start();
         var client = new AscClient(Http, TimeProvider.System);
         _viewModel = new AppStoreConnectViewModel(client, settings, overlayCommands, overlayState, TimeProvider.System);
-        Settings = new AscWidgetSettings(settings, client, overlayCommands);
+        Settings = new AscWidgetSettings(settings, client);
     }
 
     public event EventHandler? StatusChanged

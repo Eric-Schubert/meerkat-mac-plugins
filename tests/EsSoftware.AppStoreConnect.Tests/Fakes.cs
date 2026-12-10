@@ -191,7 +191,9 @@ internal sealed class Harness : IDisposable
 
     public AppStoreConnectViewModel ViewModel { get; }
 
-    public AppStoreConnectSettingsViewModel CreateSettingsPage() => new(Settings, Client, Commands);
+    public AscWidgetSettings CreateSettings() => new(Settings, Client);
+
+    public WidgetAccountOption AccountOption() => CreateSettings().Options.OfType<WidgetAccountOption>().Single();
 
     public Account AddAccount(string keyId, string name = "Acme team key") =>
         Accounts.Add(new AccountDraft

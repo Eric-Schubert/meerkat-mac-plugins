@@ -193,21 +193,24 @@ public sealed class PortsTests
     }
 
     [Fact]
-    public void The_settings_page_refuses_what_is_not_a_port()
+    public void The_list_of_watched_ports_refuses_what_is_not_a_port()
     {
         var (_, settings, _) = Create(Runner());
-        var page = new PortsSettingsViewModel(settings) { NewPort = "70000", NewName = "x" };
+        var list = new PortsWidgetSettings(settings).Options.OfType<WidgetListOption>().Single();
 
-        page.AddCommand.Execute(null);
-
-        Assert.NotNull(page.Error);
+        Assert.Equal(["Port", "Name"], list.Columns.Select(column => column.Title));
+        Assert.Equal("A port is a number from 1 to 65535.", list.Add(["70000", "x"]));
         Assert.Empty(settings.Current.Watched);
 
-        page.NewPort = ":5432";
-        page.AddCommand.Execute(null);
+        Assert.Null(list.Add([":5432", "x"]));
+        Assert.Equal("Port 5432 is watched already.", list.Add(["5432", "again"]));
+        Assert.Null(list.Add(["6379", string.Empty]));
 
-        Assert.Null(page.Error);
-        Assert.Equal("x", Assert.Single(settings.Current.Watched).Name);
+        Assert.Equal([["5432", "x"], ["6379", "Port 6379"]], list.Get());
+
+        list.Remove(0);
+
+        Assert.Equal(6379, Assert.Single(settings.Current.Watched).Port);
     }
 
     [Fact]

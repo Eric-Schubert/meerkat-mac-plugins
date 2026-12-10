@@ -1,4 +1,5 @@
 using System.Net;
+using Meerkat.Abstractions;
 using Meerkat.Abstractions.Accounts;
 
 namespace EsSoftware.AppStoreConnect.Tests;
@@ -10,9 +11,13 @@ public sealed class AscSettingsTests
     {
         using var harness = new Harness(setUp: false);
         var account = harness.AddAccount("ABCDE12345");
-        var page = harness.CreateSettingsPage();
+        var option = harness.AccountOption();
+        Assert.Equal(AccountKind.KeyFile, option.Kind);
+        Assert.Equal(["Issuer ID", "Key ID"], option.IdLabels);
 
-        page.AccountId = account.Id;
+        option.Set(account.Id);
+
+        Assert.Equal(account.Id, option.Get());
 
         var stored = Assert.Single(harness.SettingsStore.Stored);
         Assert.Equal("es-app-store-connect", stored.Key);
@@ -31,7 +36,7 @@ public sealed class AscSettingsTests
         Assert.Equal([harness.AccountId], harness.Accounts.Used);
         Assert.Equal("App Store Connect", harness.Accounts.UsedBy);
 
-        harness.CreateSettingsPage().AccountId = null;
+        harness.AccountOption().Set(null);
 
         Assert.Equal([null], harness.Accounts.Used);
         Assert.False(harness.ViewModel.IsSetUp);
@@ -84,29 +89,29 @@ public sealed class AscSettingsTests
     {
         using var harness = new Harness();
         harness.Server.On("/v1/apps?", Canned.AppsDocument);
-        var page = harness.CreateSettingsPage();
+        var test = harness.CreateSettings().Options.OfType<WidgetActionOption>().Single(option => option.Run is not null);
 
-        await page.TestConnectionCommand.ExecuteAsync(null);
+        var result = await test.Run!(CancellationToken.None);
 
-        Assert.False(page.TestFailed);
-        Assert.Equal("Connected. The key sees 2 apps.", page.TestResult);
+        Assert.Equal("Test connection", test.Label);
+        Assert.Equal(WidgetActionResult.Success("Connected. The key sees 2 apps."), result);
         Assert.Single(harness.Server.Requests);
 
         harness.Server.On("/v1/apps?", Canned.Unauthorized, HttpStatusCode.Unauthorized);
-        await page.TestConnectionCommand.ExecuteAsync(null);
+        result = await test.Run!(CancellationToken.None);
 
-        Assert.True(page.TestFailed);
-        Assert.StartsWith("App Store Connect refused the key.", page.TestResult, StringComparison.Ordinal);
+        Assert.False(result.Succeeded);
+        Assert.StartsWith("App Store Connect refused the key.", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Without_an_account_there_is_nothing_to_test()
+    public async Task Testing_without_an_account_asks_for_one()
     {
         using var harness = new Harness(setUp: false);
-        var page = harness.CreateSettingsPage();
 
-        Assert.Equal("No account chosen", page.ConnectionText);
-        Assert.False(page.TestConnectionCommand.CanExecute(null));
+        var result = await harness.CreateSettings().TestAsync(CancellationToken.None);
+
+        Assert.Equal(WidgetActionResult.Failure("Choose an account first."), result);
         Assert.Empty(harness.Server.Requests);
     }
 
@@ -115,12 +120,10 @@ public sealed class AscSettingsTests
     {
         using var harness = new Harness();
         harness.Accounts.LoseSecret(harness.AccountId!);
-        var page = harness.CreateSettingsPage();
 
-        await page.TestConnectionCommand.ExecuteAsync(null);
+        var result = await harness.CreateSettings().TestAsync(CancellationToken.None);
 
-        Assert.True(page.TestFailed);
-        Assert.Equal("The keyring holds no key for this account. Enter it again on the page Accounts.", page.TestResult);
+        Assert.Equal(WidgetActionResult.Failure("The keyring holds no key for this account. Enter it again on the page Accounts."), result);
         Assert.False(harness.ViewModel.IsSetUp);
         Assert.Empty(harness.Server.Requests);
     }
@@ -139,35 +142,26 @@ public sealed class AscSettingsTests
     }
 
     [Fact]
-    public void The_link_opens_the_page_of_the_api_keys()
+    public void A_link_leads_to_the_page_of_the_api_keys()
     {
         using var harness = new Harness(setUp: false);
-        var page = harness.CreateSettingsPage();
 
-        page.OpenKeysPageCommand.Execute(null);
+        var link = harness.CreateSettings().Options.OfType<WidgetActionOption>().Single(option => option.Url is not null);
 
-        Assert.Equal(new Uri("https://appstoreconnect.apple.com/access/integrations/api"), Assert.Single(harness.Commands.Opened));
+        Assert.Equal(new Uri("https://appstoreconnect.apple.com/access/integrations/api"), link.Url);
+        Assert.Null(link.Run);
     }
 
     [Fact]
-    public async Task A_key_that_works_shows_as_connected_until_another_account_is_chosen()
+    public void The_page_is_told_when_the_account_changes()
     {
         using var harness = new Harness();
-        harness.Server.On("/v1/apps?", Canned.Document([Canned.App("1", "Shop", "com.example.shop")]));
-        var page = harness.CreateSettingsPage();
-        Assert.Equal("Not tested yet", page.ConnectionText);
+        var settings = harness.CreateSettings();
+        var changes = 0;
+        settings.Changed += (_, _) => changes++;
 
-        page.TestOnOpen();
-        await page.Testing;
+        harness.Accounts.Remove(harness.AccountId!);
 
-        Assert.True(page.IsConnected);
-        Assert.Equal("Connected. The key sees 1 app.", page.ConnectionText);
-
-        harness.Server.On("/v1/apps?", Canned.Unauthorized, HttpStatusCode.Unauthorized);
-        page.AccountId = harness.AddAccount("OTHER00000", "Other key").Id;
-        await page.Testing;
-
-        Assert.False(page.IsConnected);
-        Assert.True(page.TestFailed);
+        Assert.Equal(1, changes);
     }
 }

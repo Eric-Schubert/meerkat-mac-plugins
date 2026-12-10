@@ -196,7 +196,7 @@ internal sealed class AscClient(HttpClient http, TimeProvider timeProvider)
         }
         catch (Exception exception) when (exception is CryptographicException or ArgumentException)
         {
-            throw new AscException(AscFailure.KeyUnusable, "The stored key could not be used. Choose the key file again in the settings.");
+            throw new AscException(AscFailure.KeyUnusable, "The key of this account could not be used. Renew the account with the .p8 file on the page Accounts.");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiAddress, path));
