@@ -65,6 +65,9 @@ Needs an API key of App Store Connect, kept as an account of Meerkat (Settings, 
    the *Issuer ID* from the top of the page in App Store Connect and the *Key ID* of the key.
 5. *Test connection* says how many apps the key sees.
 
+An individual key, which a member generates in their own profile in App Store Connect, works as
+well. It has no Issuer ID: leave that field empty.
+
 A key that version 1.1 stored is handed over to an account named *App Store Connect* the first
 time the plugin starts. Needs Meerkat with the contracts 2.5.
 

@@ -141,9 +141,10 @@ internal sealed class AscWidgetSettings : IWidgetSettings
         new WidgetAccountOption
         {
             Title = "Account",
-            Hint = "An API key of App Store Connect, with its Issuer ID and Key ID. Meerkat sends requests signed with it to api.appstoreconnect.apple.com and nowhere else.",
+            Hint = "An API key of App Store Connect, with its Key ID and, for a team key, its Issuer ID. Meerkat sends requests signed with it to api.appstoreconnect.apple.com and nowhere else.",
             Kind = AccountKind.KeyFile,
             IdLabels = AscSettingsSource.IdLabels,
+            OptionalIdLabels = ["Issuer ID"],
             Get = () => _source.AccountId,
             Set = _source.Choose,
         },
