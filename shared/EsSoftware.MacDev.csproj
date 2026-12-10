@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="$(MeerkatContractVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

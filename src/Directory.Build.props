@@ -1,0 +1,13 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="$(MeerkatContractVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="$(CommunityToolkitMvvmVersion)" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../shared/EsSoftware.MacDev.csproj" />
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+    <InternalsVisibleTo Include="EsSoftware.Views.Tests" />
+  </ItemGroup>
+</Project>

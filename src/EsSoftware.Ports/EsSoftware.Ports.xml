@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>EsSoftware.Ports</Id>
+  <Name>Ports</Name>
+  <Author>Eric Schubert</Author>
+  <Description>Shows which of your programs listen on which port and in which project, frees a port that is taken, and says when one you rely on stops listening.</Description>
+  <Repository>https://github.com/Eric-Schubert/meerkat-mac-plugins</Repository>
+  <Platforms>
+    <Platform>macos</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>

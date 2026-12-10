@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/EsSoftware.Signing/EsSoftware.Signing.csproj" />
+  </ItemGroup>
+</Project>

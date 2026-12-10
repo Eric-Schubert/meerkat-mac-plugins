@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>EsSoftware.AppStoreConnect</Id>
+  <Name>App Store Connect</Name>
+  <Author>Eric Schubert</Author>
+  <Description>Tells what App Store Connect says about your apps: review results, TestFlight builds that fail or expire, and Xcode Cloud runs that fail. Uses an App Store Connect API key, which is kept in the keychain.</Description>
+  <Repository>https://github.com/Eric-Schubert/meerkat-mac-plugins</Repository>
+  <Platforms>
+    <Platform>macos</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>

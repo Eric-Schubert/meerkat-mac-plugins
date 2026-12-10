@@ -1,0 +1,109 @@
+<UserControl x:Class="EsSoftware.Signing.SigningView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Resources>
+
+        <DataTemplate x:Key="RowTemplate">
+            <Border Classes="row" Classes.muted="{Binding IsMuted}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="8,8">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Ellipse Classes="dot" Classes.fine="{Binding IsFine}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                             Width="8" Height="8" Margin="0,5,12,0" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="0,2,0,0">
+                            <TextBlock Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Note, StringFormat='· {0}'}" Margin="4,0,0,0" Foreground="{DynamicResource Overlay.Warning}"
+                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0" HorizontalAlignment="Right">
+                        <TextBlock Classes="relative" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                                   Text="{Binding RelativeText}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding DateText}" Margin="0,2,0,0" HorizontalAlignment="Right" Foreground="{DynamicResource Overlay.TextMuted}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="Ellipse.dot.fine">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.dot.warning">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.dot.error">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Border.row.muted">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="TextBlock.relative">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.relative.warning">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.relative.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.message">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.message.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Check now" Command="{Binding RefreshCommand}" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CheckedText}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <TextBlock Text="{Binding SummaryText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}"
+                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock DockPanel.Dock="Top" Classes="message" Classes.error="{Binding MessageIsError}" Text="{Binding Message}" Margin="0,0,0,8" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <StackPanel DockPanel.Dock="Top" Margin="0,24,0,0" HorizontalAlignment="Center" IsVisible="{Binding IsEmpty}">
+            <TextBlock Text="No signing certificates or profiles" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+            <TextBlock Text="Certificates with their private key in your keychain and the provisioning profiles Xcode downloads show here."
+                       Margin="0,6,0,0" MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <Button Content="Open developer portal" Margin="0,12,0,0" HorizontalAlignment="Center" Command="{Binding OpenPortalCommand}" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsVisible="{Binding !IsEmpty}">
+            <StackPanel Spacing="18">
+                <StackPanel IsVisible="{Binding !!Certificates.Count}">
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Content="Open developer portal" Command="{Binding OpenPortalCommand}" />
+                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="CERTIFICATES" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Certificates}" ItemTemplate="{StaticResource RowTemplate}" Focusable="False" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding !!Profiles.Count}">
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Content="{Binding TrashText}" Command="{Binding MoveExpiredProfilesCommand}" IsEnabled="{Binding !IsBusy}"
+                                IsVisible="{Binding TrashText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="PROVISIONING PROFILES" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Profiles}" ItemTemplate="{StaticResource RowTemplate}" Focusable="False" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

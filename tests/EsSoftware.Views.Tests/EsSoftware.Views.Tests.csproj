@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/EsSoftware.Homebrew/EsSoftware.Homebrew.csproj" />
+    <ProjectReference Include="../../src/EsSoftware.Ports/EsSoftware.Ports.csproj" />
+    <ProjectReference Include="../../src/EsSoftware.Xcode/EsSoftware.Xcode.csproj" />
+    <ProjectReference Include="../../src/EsSoftware.Signing/EsSoftware.Signing.csproj" />
+    <ProjectReference Include="../../src/EsSoftware.AppStoreConnect/EsSoftware.AppStoreConnect.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../EsSoftware.Xcode.Tests/Samples.cs;../EsSoftware.Xcode.Tests/TestSupport.cs" LinkBase="Linked/Xcode" />
+    <Compile Include="../EsSoftware.Signing.Tests/Fixtures.cs" LinkBase="Linked/Signing" />
+    <Compile Include="../EsSoftware.AppStoreConnect.Tests/Fakes.cs;../EsSoftware.AppStoreConnect.Tests/Canned.cs" LinkBase="Linked/AppStoreConnect" />
+  </ItemGroup>
+</Project>

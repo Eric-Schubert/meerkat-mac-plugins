@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/shared/">
+    <Project Path="shared/EsSoftware.MacDev.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/EsSoftware.AppStoreConnect/EsSoftware.AppStoreConnect.csproj" />
+    <Project Path="src/EsSoftware.Homebrew/EsSoftware.Homebrew.csproj" />
+    <Project Path="src/EsSoftware.Ports/EsSoftware.Ports.csproj" />
+    <Project Path="src/EsSoftware.Signing/EsSoftware.Signing.csproj" />
+    <Project Path="src/EsSoftware.Xcode/EsSoftware.Xcode.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EsSoftware.AppStoreConnect.Tests/EsSoftware.AppStoreConnect.Tests.csproj" />
+    <Project Path="tests/EsSoftware.Homebrew.Tests/EsSoftware.Homebrew.Tests.csproj" />
+    <Project Path="tests/EsSoftware.Ports.Tests/EsSoftware.Ports.Tests.csproj" />
+    <Project Path="tests/EsSoftware.Signing.Tests/EsSoftware.Signing.Tests.csproj" />
+    <Project Path="tests/EsSoftware.Views.Tests/EsSoftware.Views.Tests.csproj" />
+    <Project Path="tests/EsSoftware.Xcode.Tests/EsSoftware.Xcode.Tests.csproj" />
+  </Folder>
+</Solution>

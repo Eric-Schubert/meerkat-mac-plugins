@@ -1,0 +1,86 @@
+<UserControl x:Class="EsSoftware.AppStoreConnect.AppStoreConnectView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.dot.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.dot.error">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.value.warning">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.value.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <StackPanel Margin="0,24,0,0" HorizontalAlignment="Center" IsVisible="{Binding !IsSetUp}">
+            <TextBlock Text="Add an App Store Connect API key in the settings to see your apps here."
+                       MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <Button Content="Open settings" Margin="0,12,0,0" HorizontalAlignment="Center" Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+
+        <DockPanel IsVisible="{Binding IsSetUp}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Check now" Command="{Binding RefreshCommand}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding CheckedText}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+                <TextBlock Text="{Binding SummaryText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
+            </DockPanel>
+
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}"
+                       IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <StackPanel DockPanel.Dock="Top" Margin="0,24,0,0" HorizontalAlignment="Center" IsVisible="{Binding IsEmpty}">
+                <TextBlock Text="No apps" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+                <TextBlock Text="The key sees no apps. Give it access to your apps in App Store Connect, under Users and Access."
+                           Margin="0,6,0,0" MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Apps}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="8,8">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                        <Ellipse Classes="dot" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                                                 Width="8" Height="8" Margin="0,1,12,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" MaxWidth="280"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding BundleId}" Margin="10,0,8,0" FontSize="11" VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
+                                        <Button Grid.Column="3" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE8A7;" ToolTip.Tip="Open in App Store Connect"
+                                                Command="{Binding #Root.DataContext.OpenAppCommand}" CommandParameter="{Binding}" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Lines}" Margin="20,4,0,0" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnDefinitions="88,*" Margin="0,2">
+                                                    <TextBlock Classes="label" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1" Classes="value" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                                                               Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Panel>
+</UserControl>

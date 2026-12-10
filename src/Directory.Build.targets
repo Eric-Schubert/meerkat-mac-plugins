@@ -1,0 +1,16 @@
+<Project>
+  <ItemGroup>
+    <None Update="$(MSBuildProjectName).xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="InstallPlugin" DependsOnTargets="Build">
+    <PropertyGroup>
+      <PluginFolder>$(HOME)/Library/Application Support/Meerkat/plugins/$(AssemblyName)/</PluginFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginFile Include="$(OutDir)**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(PluginFolder)%(RecursiveDir)" Retries="0" />
+    <Message Importance="high" Text="Installed to $(PluginFolder). Restart Meerkat to load it." />
+  </Target>
+</Project>

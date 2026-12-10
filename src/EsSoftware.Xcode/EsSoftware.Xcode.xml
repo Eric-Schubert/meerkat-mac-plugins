@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>EsSoftware.Xcode</Id>
+  <Name>Xcode</Name>
+  <Author>Eric Schubert</Author>
+  <Description>Lists the iOS simulators on your Mac and boots, shuts down and erases them, and says when the DerivedData folder of Xcode takes too much disk space.</Description>
+  <Repository>https://github.com/Eric-Schubert/meerkat-mac-plugins</Repository>
+  <Platforms>
+    <Platform>macos</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>

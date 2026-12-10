@@ -1,0 +1,182 @@
+<UserControl x:Class="EsSoftware.Xcode.XcodeView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="Ellipse.dot.booted">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.dot.unavailable">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.size">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="TextBlock.total">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.total.over">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.message">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.message.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Border.line">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="8,7" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Check now" Command="{Binding RefreshCommand}" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CheckedText}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}"
+                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock DockPanel.Dock="Top" Classes="message" Classes.error="{Binding MessageIsError}" Text="{Binding Message}" Margin="0,0,0,8" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <StackPanel Margin="0,12,0,12" HorizontalAlignment="Center" IsVisible="{Binding IsEmpty}">
+                    <TextBlock Text="No simulators" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+                    <TextBlock Text="Add one in Xcode under Window, Devices and Simulators, and it shows here."
+                               Margin="0,6,0,0" MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+                </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,14">
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Hint}" Text="{Binding Hint}" />
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="{Binding Title}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Classes="line">
+                                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+                                                    <Ellipse Classes="dot" Classes.booted="{Binding IsBooted}" Classes.unavailable="{Binding IsUnavailable}"
+                                                             Width="8" Height="8" Margin="0,1,12,0" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" MaxWidth="260"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Detail}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                                                    <TextBlock Grid.Column="3" Classes="size" Text="{Binding SizeText}" Margin="10,0,10,0" />
+                                                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !IsBusy}">
+                                                        <Button Content="Boot" IsVisible="{Binding CanBoot}"
+                                                                Command="{Binding #Root.DataContext.BootCommand}" CommandParameter="{Binding}" />
+                                                        <Button Content="Shut down" IsVisible="{Binding IsBooted}"
+                                                                Command="{Binding #Root.DataContext.ShutDownCommand}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="DISK" Margin="0,4,0,2" />
+
+                <Border Classes="line">
+                    <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="DerivedData" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Classes="muted" FontSize="11" Margin="0,2,0,0" Text="{Binding DerivedDataHint}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,10,0">
+                                <TextBlock Classes="muted" Text="Measuring …" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding IsMeasuring}" />
+                                <TextBlock Classes="total" Classes.over="{Binding DerivedDataIsOver}" Text="{Binding DerivedDataText}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="Empty" VerticalAlignment="Center" Command="{Binding AskEmptyCommand}" IsVisible="{Binding CanEmpty}" />
+                        </Grid>
+
+                        <Border Margin="0,8,0,0" Padding="10,8" CornerRadius="4" Background="{DynamicResource Overlay.SurfaceRaised}" IsVisible="{Binding IsConfirmingEmpty}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Button Content="Cancel" Command="{Binding CancelEmptyCommand}" />
+                                    <Button Content="Empty" Theme="{DynamicResource Overlay.PrimaryButton}" Command="{Binding EmptyCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="Xcode rebuilds every project from scratch next time." VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock Classes="muted" Text="Emptying …" Margin="0,8,0,0" IsVisible="{Binding IsEmptying}" />
+                        <TextBlock Text="{Binding DiskProblem}" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}"
+                                   IsVisible="{Binding DiskProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                        <ItemsControl ItemsSource="{Binding Projects}" Focusable="False" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3,0,0">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Classes="size" Text="{Binding Size}" Margin="10,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="line" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Simulator data" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Classes="muted" FontSize="11" Margin="0,2,0,0" Text="Apps and files on the simulators" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Classes="total" Text="{Binding SimulatorDataText}" Margin="10,0,0,0" />
+                    </Grid>
+                </Border>
+
+                <Border Classes="line" IsVisible="{Binding RuntimesText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding RuntimesText}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            <TextBlock Text="Simulator runtimes" FontWeight="SemiBold" FontSize="13" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Runtimes}" Focusable="False" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3,0,0">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Classes="muted" FontSize="11" Text="{Binding Detail}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Classes="size" Text="{Binding Size}" Margin="10,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

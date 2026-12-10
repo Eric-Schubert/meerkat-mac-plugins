@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>EsSoftware.Homebrew</Id>
+  <Name>Homebrew services</Name>
+  <Author>Eric Schubert</Author>
+  <Description>Watches the services Homebrew runs on your Mac, such as a local database, says when one fails with the end of its log, and starts, stops and restarts them.</Description>
+  <Repository>https://github.com/Eric-Schubert/meerkat-mac-plugins</Repository>
+  <Platforms>
+    <Platform>macos</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>
