@@ -88,7 +88,7 @@ public sealed class PortsTests
         await viewModel.RefreshAsync(CancellationToken.None);
 
         Assert.Equal([5173, 5432, 7000], viewModel.Listeners.Select(row => row.Port));
-        Assert.Equal("1 more port above 49151", viewModel.HiddenText);
+        Assert.Equal("1 more port from 49152 to 65535", viewModel.HiddenText);
 
         viewModel.ShowAll = true;
 
@@ -210,6 +210,103 @@ public sealed class PortsTests
         Assert.Equal("x", Assert.Single(settings.Current.Watched).Name);
     }
 
+    [Fact]
+    public void Reads_what_ss_says_on_Linux()
+    {
+        const string Ss = """
+            LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*
+            LISTEN 0      511        127.0.0.1:5173       0.0.0.0:*    users:(("node",pid=501,fd=23))
+            LISTEN 0      511            [::1]:5173          [::]:*    users:(("node",pid=501,fd=24))
+            LISTEN 0      244          0.0.0.0:5432       0.0.0.0:*
+            LISTEN 0      511                *:8080             *:*    users:(("nginx",pid=90,fd=6),("nginx",pid=91,fd=6))
+            """;
+
+        var listeners = SsParser.ParseListeners(Ss);
+
+        Assert.Equal([(53, 0), (5173, 501), (5432, 0), (8080, 90), (8080, 91)], listeners.Select(listener => (listener.Port, listener.Pid)));
+        Assert.True(listeners[0].IsLocalOnly);
+        Assert.False(listeners[0].IsKnown);
+        Assert.Equal(["127.0.0.1", "[::1]"], listeners[1].Addresses);
+        Assert.Equal("node", listeners[1].Command);
+        Assert.False(listeners[2].IsLocalOnly);
+    }
+
+    [Fact]
+    public void Reads_what_netstat_says_on_Windows_in_any_language()
+    {
+        const string Netstat = """
+
+            Aktive Verbindungen
+
+              Proto  Lokale Adresse         Remoteadresse          Status           PID
+              TCP    0.0.0.0:135            0.0.0.0:0              ABHÖREN         1044
+              TCP    127.0.0.1:5173         0.0.0.0:0              ABHÖREN         8120
+              TCP    192.168.1.20:52011     140.82.113.26:443      HERGESTELLT      8120
+              TCP    [::]:135               [::]:0                 ABHÖREN         1044
+              TCP    [::1]:5173             [::]:0                 ABHÖREN         8120
+              UDP    0.0.0.0:5353           *:*                                    2200
+            """;
+
+        var listeners = NetstatParser.ParseListeners(Netstat, pid => pid == 8120 ? "node" : null);
+
+        Assert.Equal([(135, 1044), (5173, 8120)], listeners.Select(listener => (listener.Port, listener.Pid)));
+        Assert.Equal("PID 1044", listeners[0].Command);
+        Assert.Equal("node", listeners[1].Command);
+        Assert.True(listeners[1].IsLocalOnly);
+        Assert.Equal(["0.0.0.0", "[::]"], listeners[0].Addresses);
+    }
+
+    [Fact]
+    public async Task On_Linux_a_port_of_another_user_counts_as_listening_and_is_not_stopped()
+    {
+        var runner = new FakeCommandRunner().Answer("ss -H -ltnp", "LISTEN 0 244 0.0.0.0:5432 0.0.0.0:*\n");
+        var scanner = new PortScanner(runner, PortSystem.Linux, "/usr/bin/ss", "/bin/kill", PortScanner.LinuxRange) { FolderOf = _ => null };
+        var settings = new PortsSettingsSource(new MemorySettingsStore());
+        settings.Update(new PortsSettings { Watched = [new() { Port = 5432, Name = "Postgres" }] });
+        var viewModel = new PortsViewModel(scanner, settings, new FakeOverlayState(), new FakeCommands(), TimeProvider.System);
+
+        await viewModel.RefreshAsync(CancellationToken.None);
+
+        Assert.Empty(viewModel.Missing);
+        Assert.Equal(WidgetSeverity.Ok, viewModel.Status!.Severity);
+        var row = Assert.Single(viewModel.Listeners);
+        Assert.True(row.IsOwn);
+        Assert.Equal("reachable from the network", row.Detail);
+        Assert.False((await viewModel.FreeAsync(5432, 0, CancellationToken.None)).Succeeded);
+        Assert.Equal("Show ports 32768 to 60999", viewModel.ShowAllText);
+    }
+
+    [Fact]
+    public async Task On_Windows_a_program_that_does_not_close_by_itself_is_ended()
+    {
+        var alive = true;
+        var runner = new FakeCommandRunner()
+            .Answer("netstat.exe -ano", () => new CommandResult(0, alive ? "  TCP    127.0.0.1:5173   0.0.0.0:0   LISTENING   8120\n" : string.Empty, string.Empty))
+            .Answer("taskkill.exe /PID 8120", () => new CommandResult(1, string.Empty, "This process can only be terminated forcefully."))
+            .Answer("taskkill.exe /F /PID 8120", () =>
+            {
+                alive = false;
+                return new CommandResult(0, "SUCCESS", string.Empty);
+            });
+        var scanner = new PortScanner(runner, PortSystem.Windows, "netstat.exe", "taskkill.exe") { NameOf = _ => "node", IsRunning = _ => alive };
+        var viewModel = new PortsViewModel(scanner, new PortsSettingsSource(new MemorySettingsStore()), new FakeOverlayState(), new FakeCommands(), TimeProvider.System)
+        {
+            StopPollDelay = TimeSpan.Zero,
+        };
+        await viewModel.RefreshAsync(CancellationToken.None);
+
+        var result = await viewModel.FreeAsync(5173, 8120, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Port 5173 is free", result.Message);
+    }
+
+    [Theory]
+    [InlineData("32768\t60999\n", 32768, 60999)]
+    [InlineData("1024 65535", 1024, 65535)]
+    public void Reads_the_range_Linux_hands_out(string text, int first, int last) =>
+        Assert.Equal(new PortRange(first, last), PortScanner.ParseLinuxRange(text));
+
     private static FakeCommandRunner Runner(Func<bool>? nodeGone = null)
     {
         var gone = nodeGone ?? (() => false);
@@ -223,7 +320,7 @@ public sealed class PortsTests
     {
         var settings = new PortsSettingsSource(new MemorySettingsStore());
         var commands = new FakeCommands();
-        var viewModel = new PortsViewModel(new PortScanner(runner), settings, new FakeOverlayState(), commands, TimeProvider.System)
+        var viewModel = new PortsViewModel(new PortScanner(runner, PortSystem.MacOS, "/usr/sbin/lsof", "/bin/kill"), settings, new FakeOverlayState(), commands, TimeProvider.System)
         {
             StopPollDelay = TimeSpan.Zero,
         };

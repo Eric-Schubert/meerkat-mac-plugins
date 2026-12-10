@@ -7,6 +7,8 @@
   <Repository>https://github.com/Eric-Schubert/meerkat-mac-plugins</Repository>
   <Platforms>
     <Platform>macos</Platform>
+    <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
 </Plugin>

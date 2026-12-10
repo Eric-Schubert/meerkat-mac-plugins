@@ -5,7 +5,9 @@
 
   <Target Name="InstallPlugin" DependsOnTargets="Build">
     <PropertyGroup>
-      <PluginFolder>$(HOME)/Library/Application Support/Meerkat/plugins/$(AssemblyName)/</PluginFolder>
+      <PluginFolder Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/Meerkat/plugins/$(AssemblyName)/</PluginFolder>
+      <PluginFolder Condition="$([MSBuild]::IsOSPlatform('Linux'))">$(HOME)/.local/share/Meerkat/plugins/$(AssemblyName)/</PluginFolder>
+      <PluginFolder Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(LocalAppData)\Meerkat\plugins\$(AssemblyName)\</PluginFolder>
     </PropertyGroup>
     <ItemGroup>
       <PluginFile Include="$(OutDir)**/*" />

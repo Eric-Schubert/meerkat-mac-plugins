@@ -15,8 +15,9 @@ public sealed class PortsWidget : IOverlayWidget
     public PortsWidget(IOverlayState overlayState, IWidgetSettingsStore settingsStore, IOverlayCommands commands)
     {
         var settings = new PortsSettingsSource(settingsStore);
-        _viewModel = new PortsViewModel(new PortScanner(CommandRunner.Instance), settings, overlayState, commands, TimeProvider.System);
-        _settings = new PortsWidgetSettings(settings);
+        var scanner = new PortScanner(CommandRunner.Instance);
+        _viewModel = new PortsViewModel(scanner, settings, overlayState, commands, TimeProvider.System);
+        _settings = new PortsWidgetSettings(settings, scanner.HandedOut);
     }
 
     public event EventHandler? StatusChanged

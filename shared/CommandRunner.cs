@@ -88,6 +88,11 @@ public sealed class CommandRunner : ICommandRunner
 
     private static string CompletePath(string? path)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return path ?? string.Empty;
+        }
+
         var parts = (path ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries).ToList();
         parts.AddRange(ExtraPaths.Where(extra => !parts.Contains(extra)));
         return string.Join(':', parts);

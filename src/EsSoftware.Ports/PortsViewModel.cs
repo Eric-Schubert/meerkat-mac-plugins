@@ -12,7 +12,6 @@ public sealed partial class PortsViewModel : ObservableObject
 {
     internal const string FreeActionId = "free-port";
     internal const string OpenActionId = "open-port";
-    internal const int FirstEphemeralPort = 49152;
     internal const int GroupFrom = 3;
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(20);
@@ -63,6 +62,8 @@ public sealed partial class PortsViewModel : ObservableObject
 
     public IReadOnlyList<WidgetAlert> Alerts { get; private set; } = [];
 
+    public string ShowAllText => $"Show ports {Number(_scanner.HandedOut.First)} to {Number(_scanner.HandedOut.Last)}";
+
     public bool ShowAll
     {
         get => _settings.Current.ShowAll;
@@ -85,7 +86,7 @@ public sealed partial class PortsViewModel : ObservableObject
                 Id = FreeActionId,
                 Title = "Free a port",
                 TargetPrompt = "Which port?",
-                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : null)).ToList())],
+                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : listener.IsKnown ? null : "Belongs to another user")).ToList())],
                 Confirm = target => Find(target) is { } listener
                     ? new WidgetActionConfirmation(
                         $"Stop {listener.Command} on port {Number(listener.Port)}?",
@@ -144,6 +145,11 @@ public sealed partial class PortsViewModel : ObservableObject
             return WidgetActionResult.Failure("Meerkat does not stop itself.");
         }
 
+        if (pid == Listener.UnknownPid)
+        {
+            return WidgetActionResult.Failure("The program belongs to another user", "The system does not say which one it is, so Meerkat cannot stop it.");
+        }
+
         var current = await _scanner.ListenersAsync(cancellationToken);
         var listener = current.FirstOrDefault(found => found.Port == port && found.Pid == pid);
         if (listener is null)
@@ -160,7 +166,7 @@ public sealed partial class PortsViewModel : ObservableObject
 
         try
         {
-            var asked = await _scanner.SignalAsync(pid, "TERM", cancellationToken);
+            var asked = await _scanner.AskToQuitAsync(pid, cancellationToken);
             if (!asked.Succeeded)
             {
                 return WidgetActionResult.Failure($"{listener.Command} could not be stopped", asked.Explain());
@@ -175,7 +181,7 @@ public sealed partial class PortsViewModel : ObservableObject
 
             if (await _scanner.IsAliveAsync(pid, cancellationToken))
             {
-                var killed = await _scanner.SignalAsync(pid, "KILL", cancellationToken);
+                var killed = await _scanner.EndAsync(pid, cancellationToken);
                 if (!killed.Succeeded)
                 {
                     return WidgetActionResult.Failure($"{listener.Command} could not be ended", killed.Explain());
@@ -225,11 +231,11 @@ public sealed partial class PortsViewModel : ObservableObject
         var watched = _settings.Current.Watched;
         var listening = _listeners.Select(listener => listener.Port).ToHashSet();
         var missing = watched.Where(port => !listening.Contains(port.Port)).OrderBy(port => port.Port).ToList();
-        var shown = _listeners.Where(listener => ShowAll || listener.Port < FirstEphemeralPort || watched.Any(port => port.Port == listener.Port)).ToList();
+        var shown = _listeners.Where(listener => ShowAll || !_scanner.HandedOut.Holds(listener.Port) || watched.Any(port => port.Port == listener.Port)).ToList();
 
         var rows = shown
             .GroupBy(listener => listener.Pid)
-            .SelectMany(group => group.Count() >= GroupFrom
+            .SelectMany(group => group.Key != Listener.UnknownPid && group.Count() >= GroupFrom
                 ? [new ListenerRow(group.First(), null, group.Select(listener => listener.Port).ToList())]
                 : group.Select(listener => new ListenerRow(listener, watched.FirstOrDefault(port => port.Port == listener.Port)?.Name, null)))
             .OrderBy(row => row.Port)
@@ -247,7 +253,7 @@ public sealed partial class PortsViewModel : ObservableObject
         }
 
         var hidden = _listeners.Count - shown.Count;
-        HiddenText = hidden > 0 ? $"{Format.Plural(hidden, "more port")} above {Number(FirstEphemeralPort - 1)}" : null;
+        HiddenText = hidden > 0 ? $"{Format.Plural(hidden, "more port")} from {Number(_scanner.HandedOut.First)} to {Number(_scanner.HandedOut.Last)}" : null;
         IsEmpty = _listeners.Count == 0 && Problem is null;
 
         _missingSince.Retain(missing.Select(port => Number(port.Port)), now);
@@ -300,7 +306,7 @@ public sealed partial class ListenerRow : ObservableObject
         Detail = ports is null
             ? Describe(listener)
             : $"{ports.Count.ToString(CultureInfo.InvariantCulture)} ports up to {ports.Max().ToString(CultureInfo.InvariantCulture)} · {Describe(listener)}";
-        IsOwn = listener.Pid == Environment.ProcessId;
+        IsOwn = listener.Pid == Environment.ProcessId || !listener.IsKnown;
     }
 
     public int Port { get; }
@@ -317,13 +323,18 @@ public sealed partial class ListenerRow : ObservableObject
 
     internal static string Describe(Listener listener)
     {
-        var parts = new List<string> { $"PID {listener.Pid.ToString(CultureInfo.InvariantCulture)}" };
+        var parts = new List<string>();
+        if (listener.IsKnown)
+        {
+            parts.Add($"PID {listener.Pid.ToString(CultureInfo.InvariantCulture)}");
+        }
+
         if (ProjectFolder(listener.Folder) is { } folder)
         {
             parts.Add(folder);
         }
 
-        parts.Add(listener.IsLocalOnly ? "this Mac only" : "reachable from the network");
+        parts.Add(listener.IsLocalOnly ? "this computer only" : "reachable from the network");
         return string.Join(" · ", parts);
     }
 

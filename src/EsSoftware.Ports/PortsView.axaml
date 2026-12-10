@@ -31,7 +31,7 @@
             <Button DockPanel.Dock="Right" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Check now" Command="{Binding RefreshCommand}" />
             <Button DockPanel.Dock="Right" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE713;" ToolTip.Tip="Ports to watch" Command="{Binding OpenSettingsCommand}" Margin="0,0,4,0" />
             <TextBlock DockPanel.Dock="Right" Text="{Binding CheckedText}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
-            <CheckBox Content="Show ports above 49151" IsChecked="{Binding ShowAll}" />
+            <CheckBox Content="{Binding ShowAllText}" ToolTip.Tip="The ports the system hands out by itself" IsChecked="{Binding ShowAll}" />
         </DockPanel>
 
         <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}"

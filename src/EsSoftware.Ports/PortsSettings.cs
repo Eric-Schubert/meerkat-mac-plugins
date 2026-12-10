@@ -55,9 +55,12 @@ internal sealed class PortsWidgetSettings : IWidgetSettings
 {
     private readonly PortsSettingsSource _source;
 
-    public PortsWidgetSettings(PortsSettingsSource source)
+    private readonly PortRange _handedOut;
+
+    public PortsWidgetSettings(PortsSettingsSource source, PortRange? handedOut = null)
     {
         _source = source;
+        _handedOut = handedOut ?? PortScanner.IanaRange;
         source.Changed += (_, _) =>
         {
             if (Dispatcher.UIThread.CheckAccess())
@@ -81,8 +84,10 @@ internal sealed class PortsWidgetSettings : IWidgetSettings
     [
         new WidgetToggleOption
         {
-            Title = "Ports above 49151",
-            Hint = "The ports macOS hands out by itself, which apps mostly use to talk to their own helpers. A port you watch is shown wherever it is.",
+            Title = "Ports the system hands out",
+            Hint = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Ports {_handedOut.First} to {_handedOut.Last}, which the system gives to a program that asks for any port. Apps mostly use them to talk to their own helpers. A port you watch is shown wherever it is."),
             Default = false,
             Get = () => _source.Current.ShowAll,
             Set = value =>

@@ -72,7 +72,7 @@ public sealed class HomebrewAndPortsViewTests
                 """);
         var settings = new PortsSettingsSource(new MemorySettingsStore());
         settings.Update(new PortsSettings { Watched = [new() { Port = 5432, Name = "Postgres" }, new() { Port = 6379, Name = "Redis" }] });
-        var viewModel = new PortsViewModel(new PortScanner(runner), settings, new FakeOverlayState(), new NoCommands(), TimeProvider.System);
+        var viewModel = new PortsViewModel(new PortScanner(runner, PortSystem.MacOS, "/usr/sbin/lsof", "/bin/kill"), settings, new FakeOverlayState(), new NoCommands(), TimeProvider.System);
         await viewModel.RefreshAsync(CancellationToken.None);
 
         var window = Headless.Show(new PortsView { DataContext = viewModel });
@@ -83,7 +83,7 @@ public sealed class HomebrewAndPortsViewTests
         Assert.Contains("is not listening", texts);
         Assert.Contains(":5173", texts);
         Assert.Contains("postgres · Postgres", texts);
-        Assert.Contains("1 more port above 49151", texts);
+        Assert.Contains("1 more port from 49152 to 65535", texts);
         window.Close();
 
         var settingsWindow = Headless.Show(new PortsWidgetSettings(settings).CreateSection(), height: 300);
