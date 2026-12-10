@@ -6,11 +6,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>Eric Schubert</Authors>
     <Copyright>Copyright (c) Eric Schubert</Copyright>
     <IsPackable>false</IsPackable>
-    <MeerkatContractVersion>2.4.0</MeerkatContractVersion>
+    <MeerkatContractVersion>2.5.0</MeerkatContractVersion>
     <CommunityToolkitMvvmVersion>8.4.2</CommunityToolkitMvvmVersion>
   </PropertyGroup>
 </Project>

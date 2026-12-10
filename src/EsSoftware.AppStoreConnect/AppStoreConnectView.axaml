@@ -27,7 +27,7 @@
 
     <Panel>
         <StackPanel Margin="0,24,0,0" HorizontalAlignment="Center" IsVisible="{Binding !IsSetUp}">
-            <TextBlock Text="Add an App Store Connect API key in the settings to see your apps here."
+            <TextBlock Text="Choose an account with your App Store Connect API key in the settings to see your apps here."
                        MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
             <Button Content="Open settings" Margin="0,12,0,0" HorizontalAlignment="Center" Command="{Binding OpenSettingsCommand}" />
         </StackPanel>

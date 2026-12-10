@@ -1,98 +1,82 @@
 using System.Net;
-using System.Security.Cryptography;
+using Meerkat.Abstractions.Accounts;
 
 namespace EsSoftware.AppStoreConnect.Tests;
 
 public sealed class AscSettingsTests
 {
     [Fact]
-    public void A_chosen_key_is_kept_in_the_secret_store_only()
+    public void Choosing_an_account_stores_which_one_and_never_its_key()
     {
         using var harness = new Harness(setUp: false);
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var pem = key.ExportPkcs8PrivateKeyPem();
+        var account = harness.AddAccount("ABCDE12345");
         var page = harness.CreateSettingsPage();
 
-        page.UseKeyFile("AuthKey_ABCDE12345.p8", pem);
+        page.AccountId = account.Id;
 
-        Assert.True(page.HasKey);
-        Assert.Equal("ABCDE12345", page.KeyId);
-        Assert.Equal(pem, harness.Secrets.Secrets["es-app-store-connect/private-key"]);
         var stored = Assert.Single(harness.SettingsStore.Stored);
         Assert.Equal("es-app-store-connect", stored.Key);
-        Assert.Contains("ABCDE12345", stored.Value, StringComparison.Ordinal);
+        Assert.Contains(account.Id, stored.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("PRIVATE KEY", stored.Value, StringComparison.Ordinal);
-        Assert.False(page.KeyMessageIsError);
+        Assert.Empty(harness.Secrets.Secrets);
         Assert.True(harness.ViewModel.IsSetUp);
+        Assert.Equal(new AscCredentials(Harness.IssuerId, "ABCDE12345", harness.Key.ExportPkcs8PrivateKeyPem()), harness.Settings.Credentials);
     }
 
     [Fact]
-    public void A_file_without_a_key_is_not_stored()
+    public void Meerkat_is_told_which_account_is_in_use()
+    {
+        using var harness = new Harness();
+
+        Assert.Equal([harness.AccountId], harness.Accounts.Used);
+        Assert.Equal("App Store Connect", harness.Accounts.UsedBy);
+
+        harness.CreateSettingsPage().AccountId = null;
+
+        Assert.Equal([null], harness.Accounts.Used);
+        Assert.False(harness.ViewModel.IsSetUp);
+    }
+
+    [Fact]
+    public void A_key_stored_by_an_earlier_version_becomes_an_account()
     {
         using var harness = new Harness(setUp: false);
-        using var rsa = RSA.Create(2048);
-        var page = harness.CreateSettingsPage();
+        var pem = harness.Key.ExportPkcs8PrivateKeyPem();
+        harness.SettingsStore.Save("es-app-store-connect", new AppStoreConnectSettings { IssuerId = Harness.IssuerId, KeyId = Harness.KeyId });
+        harness.Secrets.Write("es-app-store-connect/private-key", pem);
+        harness.SettingsStore.Reload();
 
-        page.UseKeyFile("AuthKey_ABCDE12345.p8", rsa.ExportPkcs8PrivateKeyPem());
+        harness.Settings.Start();
 
-        Assert.False(page.HasKey);
-        Assert.True(page.KeyMessageIsError);
+        var account = Assert.Single(harness.Accounts.All());
+        Assert.Equal("App Store Connect", account.Name);
+        Assert.Equal(AccountKind.KeyFile, account.Kind);
+        Assert.Equal(["Issuer ID", "Key ID"], account.IdLabels);
+        Assert.Equal(account.Id, harness.Settings.AccountId);
+        Assert.Equal(new AscCredentials(Harness.IssuerId, Harness.KeyId, pem), harness.Settings.Credentials);
         Assert.Empty(harness.Secrets.Secrets);
-        Assert.Empty(page.KeyId);
+        Assert.DoesNotContain(Harness.KeyId, harness.SettingsStore.Stored["es-app-store-connect"], StringComparison.Ordinal);
+
+        harness.Settings.Start();
+
+        Assert.Single(harness.Accounts.All());
     }
 
     [Fact]
-    public void A_typed_key_id_is_not_replaced_by_the_file_name()
+    public void A_key_that_cannot_be_handed_over_stays_where_it_is()
     {
-        using var harness = new Harness();
-        var page = harness.CreateSettingsPage();
+        using var harness = new Harness(setUp: false);
+        harness.SettingsStore.Save("es-app-store-connect", new AppStoreConnectSettings { IssuerId = Harness.IssuerId, KeyId = Harness.KeyId });
+        harness.Secrets.Write("es-app-store-connect/private-key", harness.Key.ExportPkcs8PrivateKeyPem());
+        harness.Accounts.AddError = "The keyring is locked.";
+        harness.SettingsStore.Reload();
 
-        page.UseKeyFile("AuthKey_OTHER00000.p8", harness.Key.ExportPkcs8PrivateKeyPem());
+        harness.Settings.Start();
 
-        Assert.Equal(Harness.KeyId, page.KeyId);
-    }
-
-    [Theory]
-    [InlineData("AuthKey_2X9R4HXF34.p8", "2X9R4HXF34")]
-    [InlineData("AuthKey_2X9R4HXF34 (1).p8", null)]
-    [InlineData("key.p8", null)]
-    public void Reads_the_key_id_from_the_file_name(string fileName, string? keyId) =>
-        Assert.Equal(keyId, AppStoreConnectSettingsViewModel.KeyIdFromFileName(fileName));
-
-    [Fact]
-    public void Only_valid_ids_are_stored()
-    {
-        using var harness = new Harness();
-        var page = harness.CreateSettingsPage();
-
-        page.IssuerId = "not an issuer";
-        page.KeyId = "2X9R-4HXF";
-
-        Assert.NotNull(page.IssuerIdError);
-        Assert.NotNull(page.KeyIdError);
-        Assert.Equal(Harness.IssuerId, harness.Settings.Current.IssuerId);
-        Assert.Equal(Harness.KeyId, harness.Settings.Current.KeyId);
-
-        page.IssuerId = " 69a6de70-03db-47e3-e053-5b8c7c11a4d1 ";
-        page.KeyId = "ZZ12345678";
-
-        Assert.Null(page.IssuerIdError);
-        Assert.Null(page.KeyIdError);
-        Assert.Equal("69a6de70-03db-47e3-e053-5b8c7c11a4d1", harness.Settings.Current.IssuerId);
-        Assert.Equal("ZZ12345678", harness.Settings.Current.KeyId);
-        Assert.Contains("ZZ12345678", harness.SettingsStore.Stored["es-app-store-connect"], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void An_empty_issuer_id_means_an_individual_key()
-    {
-        using var harness = new Harness();
-        var page = harness.CreateSettingsPage();
-
-        page.IssuerId = string.Empty;
-
-        Assert.Null(page.IssuerIdError);
-        Assert.Equal(string.Empty, harness.Settings.Credentials!.IssuerId);
+        Assert.Empty(harness.Accounts.All());
+        Assert.Null(harness.Settings.AccountId);
+        Assert.Single(harness.Secrets.Secrets);
+        Assert.Contains(Harness.KeyId, harness.SettingsStore.Stored["es-app-store-connect"], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -116,15 +100,28 @@ public sealed class AscSettingsTests
     }
 
     [Fact]
-    public async Task Testing_without_a_key_asks_for_one()
+    public void Without_an_account_there_is_nothing_to_test()
     {
         using var harness = new Harness(setUp: false);
+        var page = harness.CreateSettingsPage();
+
+        Assert.Equal("No account chosen", page.ConnectionText);
+        Assert.False(page.TestConnectionCommand.CanExecute(null));
+        Assert.Empty(harness.Server.Requests);
+    }
+
+    [Fact]
+    public async Task An_account_whose_key_the_keyring_lost_says_where_to_enter_it_again()
+    {
+        using var harness = new Harness();
+        harness.Accounts.LoseSecret(harness.AccountId!);
         var page = harness.CreateSettingsPage();
 
         await page.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.True(page.TestFailed);
-        Assert.Equal("Choose the key file first.", page.TestResult);
+        Assert.Equal("The keyring holds no key for this account. Enter it again on the page Accounts.", page.TestResult);
+        Assert.False(harness.ViewModel.IsSetUp);
         Assert.Empty(harness.Server.Requests);
     }
 
@@ -132,12 +129,13 @@ public sealed class AscSettingsTests
     public void Settings_changed_in_the_file_are_followed()
     {
         using var harness = new Harness();
-        harness.SettingsStore.Save("es-app-store-connect", new AppStoreConnectSettings { IssuerId = Harness.IssuerId, KeyId = string.Empty });
+        harness.SettingsStore.Save("es-app-store-connect", new AppStoreConnectSettings());
 
         harness.SettingsStore.Reload();
 
         Assert.False(harness.ViewModel.IsSetUp);
         Assert.Null(harness.Settings.Credentials);
+        Assert.Equal([null], harness.Accounts.Used);
     }
 
     [Fact]
@@ -146,20 +144,17 @@ public sealed class AscSettingsTests
         using var harness = new Harness(setUp: false);
         var page = harness.CreateSettingsPage();
 
-        Assert.True(page.IsFormOpen);
-        Assert.Equal("Not set up", page.ConnectionText);
         page.OpenKeysPageCommand.Execute(null);
 
         Assert.Equal(new Uri("https://appstoreconnect.apple.com/access/integrations/api"), Assert.Single(harness.Commands.Opened));
     }
 
     [Fact]
-    public async Task A_key_that_works_shows_as_connected_until_something_changes()
+    public async Task A_key_that_works_shows_as_connected_until_another_account_is_chosen()
     {
         using var harness = new Harness();
         harness.Server.On("/v1/apps?", Canned.Document([Canned.App("1", "Shop", "com.example.shop")]));
         var page = harness.CreateSettingsPage();
-        Assert.False(page.IsFormOpen);
         Assert.Equal("Not tested yet", page.ConnectionText);
 
         page.TestOnOpen();
@@ -168,9 +163,11 @@ public sealed class AscSettingsTests
         Assert.True(page.IsConnected);
         Assert.Equal("Connected. The key sees 1 app.", page.ConnectionText);
 
-        page.KeyId = "OTHER00000";
+        harness.Server.On("/v1/apps?", Canned.Unauthorized, HttpStatusCode.Unauthorized);
+        page.AccountId = harness.AddAccount("OTHER00000", "Other key").Id;
+        await page.Testing;
 
         Assert.False(page.IsConnected);
-        Assert.Equal("Not tested yet", page.ConnectionText);
+        Assert.True(page.TestFailed);
     }
 }

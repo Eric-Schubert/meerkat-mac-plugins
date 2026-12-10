@@ -26,11 +26,14 @@ page says so and links to [brew.sh](https://brew.sh).
 
 ### Ports
 
-Works without setup. To be told when something you depend on is down, add it under **Ports to
+Works without setup on macOS, Linux and Windows. It asks `lsof` on macOS, `ss` on Linux (package `iproute2`) and
+`netstat` on Windows. On Linux and macOS a program of another user is shown without its name and
+cannot be stopped; on Windows the folder a program runs in is not shown. To be told when something you depend on is down, add it under **Ports to
 watch** with its port and a name, such as `5432` and `Postgres`. While nothing listens there, the
 status bar shows an error.
 
-- **Ports above 49151** shows the ports macOS hands out by itself too. They are hidden by default.
+- **Ports the system hands out** shows those too: 49152 to 65535 on macOS and Windows, on Linux
+  what `ip_local_port_range` says (32768 to 60999 by default). They are hidden by default.
 
 ### Xcode
 
@@ -50,24 +53,26 @@ provisioning profiles Xcode downloaded. macOS may ask once whether Meerkat may r
 
 ### App Store Connect
 
-Needs an API key of App Store Connect. The settings page lists the steps and links to the right page:
+Needs an API key of App Store Connect, kept as an account of Meerkat (Settings, *Accounts*, kind
+*Key file*). The settings of the widget list the steps and link to the right page:
 
 1. In [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api), open *Users
    and Access*, then *Integrations*, then *Team Keys*. Only the account holder or an admin can make
    team keys.
 2. Generate an API key with the access *Developer*. The plugin only reads with it.
 3. Download the key. Apple offers the `.p8` file once.
-4. In the settings of Meerkat, choose that file. The key ID is taken from its name. Copy the
-   *Issuer ID* from the top of the page in App Store Connect.
+4. In the settings of the widget, choose *New account* in the field *Account*, then that file, and
+   enter the *Issuer ID* from the top of the page in App Store Connect and the *Key ID* of the key.
 5. *Test connection* says how many apps the key sees.
 
-An individual key works as well; it has no Issuer ID, so leave that field empty.
+A key that version 1.1 stored is handed over to an account named *App Store Connect* the first
+time the plugin starts. Needs Meerkat with the contracts 2.5.
 
 ## What leaves your Mac
 
 Only App Store Connect talks to the internet: it sends requests signed with your API key to
-`api.appstoreconnect.apple.com`. The key is kept in your keychain, never in the settings file of
-Meerkat. The other four plugins run `brew`, `lsof`, `kill`, `xcrun simctl`, `security` and read
+`api.appstoreconnect.apple.com`. Meerkat keeps the key in your keychain with the account, never in
+its settings file. The other four plugins run `brew`, `lsof`, `kill`, `xcrun simctl`, `security` and read
 files below `~/Library/Developer`, and send nothing anywhere.
 
 ## Install

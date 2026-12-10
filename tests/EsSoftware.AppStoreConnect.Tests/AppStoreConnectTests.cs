@@ -399,21 +399,20 @@ public sealed class AppStoreConnectTests
     }
 
     [Fact]
-    public async Task Removing_the_key_takes_the_widget_back_to_not_set_up()
+    public async Task Removing_the_account_takes_the_widget_back_to_not_set_up()
     {
         using var harness = Packbay_with(versions: [Canned.Version("v21", "IOS", "2.1", "REJECTED", null, "2026-12-05T10:00:00-08:00")]);
         await harness.ViewModel.RefreshAsync(CancellationToken.None);
         var changes = 0;
         harness.ViewModel.StatusChanged += (_, _) => changes++;
 
-        harness.CreateSettingsPage().RemoveKeyCommand.Execute(null);
+        harness.Accounts.Remove(harness.AccountId!);
 
         Assert.Equal(1, changes);
         Assert.False(harness.ViewModel.IsSetUp);
         Assert.Null(harness.ViewModel.Status);
         Assert.Empty(harness.ViewModel.Alerts);
         Assert.Empty(harness.ViewModel.Apps);
-        Assert.Empty(harness.Secrets.Secrets);
     }
 
     private static Harness Packbay_with(object[]? versions = null, object[]? builds = null, object[]? runs = null)

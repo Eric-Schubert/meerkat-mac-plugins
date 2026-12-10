@@ -26,10 +26,10 @@ public sealed class AppStoreConnectViewTests
 
         var section = new AscWidgetSettings(harness.Settings, harness.Client, harness.Commands).CreateSection();
         await ((AppStoreConnectSettingsViewModel)section.DataContext!).Testing;
-        var settingsWindow = Headless.Show(section, height: 120);
+        var settingsWindow = Headless.Show(section, height: 420);
         Headless.Capture(settingsWindow, "app-store-connect-settings");
         Assert.Contains("Connected. The key sees 2 apps.", settingsWindow.Texts());
-        Assert.DoesNotContain("How to get a key", settingsWindow.Texts());
+        Assert.Contains("Acme team key", settingsWindow.Texts());
         settingsWindow.Close();
     });
 
@@ -46,8 +46,8 @@ public sealed class AppStoreConnectViewTests
         var settingsWindow = Headless.Show(new AscWidgetSettings(harness.Settings, harness.Client, harness.Commands).CreateSection(), height: 520);
         Headless.Capture(settingsWindow, "app-store-connect-settings-empty");
         var texts = settingsWindow.Texts();
-        Assert.Contains("Not set up", texts);
-        Assert.Contains("How to get a key", texts);
+        Assert.Contains("No account chosen", texts);
+        Assert.Contains("HOW TO GET A KEY", texts);
         settingsWindow.Close();
     });
 }

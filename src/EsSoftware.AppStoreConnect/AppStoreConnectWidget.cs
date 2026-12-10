@@ -17,9 +17,11 @@ public sealed class AppStoreConnectWidget : IOverlayWidget
         IOverlayState overlayState,
         IWidgetSettingsStore settingsStore,
         IWidgetSecretStore secretStore,
-        IOverlayCommands overlayCommands)
+        IOverlayCommands overlayCommands,
+        IMeerkatApp app)
     {
-        var settings = new AscSettingsSource(settingsStore, secretStore);
+        var settings = new AscSettingsSource(settingsStore, secretStore, app.Accounts);
+        settings.Start();
         var client = new AscClient(Http, TimeProvider.System);
         _viewModel = new AppStoreConnectViewModel(client, settings, overlayCommands, overlayState, TimeProvider.System);
         Settings = new AscWidgetSettings(settings, client, overlayCommands);

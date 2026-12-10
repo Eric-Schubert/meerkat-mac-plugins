@@ -3,11 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EsSoftware.MacDev;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 
 namespace EsSoftware.AppStoreConnect;
 
 public sealed class AppStoreConnectSettings
 {
+    public string? AccountId { get; set; }
+
     public string IssuerId { get; set; } = string.Empty;
 
     public string KeyId { get; set; } = string.Empty;
@@ -17,70 +20,93 @@ internal sealed class AscSettingsSource
 {
     public const string WidgetId = "es-app-store-connect";
     public const string KeySecret = "es-app-store-connect/private-key";
+    public const string Title = "App Store Connect";
+
+    internal static readonly IReadOnlyList<string> IdLabels = ["Issuer ID", "Key ID"];
 
     private readonly IWidgetSettingsStore _store;
     private readonly IWidgetSecretStore _secrets;
     private AppStoreConnectSettings? _current;
-    private string? _key;
-    private bool _keyRead;
 
-    public AscSettingsSource(IWidgetSettingsStore store, IWidgetSecretStore secrets)
+    public AscSettingsSource(IWidgetSettingsStore store, IWidgetSecretStore secrets, IMeerkatAccounts accounts)
     {
         _store = store;
         _secrets = secrets;
+        Accounts = accounts;
         store.Reloaded += (_, _) =>
         {
             _current = null;
+            TellUse();
             Changed?.Invoke(this, EventArgs.Empty);
         };
+        accounts.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public event EventHandler? Changed;
 
+    public IMeerkatAccounts Accounts { get; }
+
     public AppStoreConnectSettings Current => _current ??= _store.Load<AppStoreConnectSettings>(WidgetId);
 
-    public bool HasKey => !string.IsNullOrWhiteSpace(Key);
+    public string? AccountId => Current.AccountId;
+
+    public bool HasAccount => Accounts.Find(AccountId) is not null;
 
     public AscCredentials? Credentials =>
-        Current is { KeyId.Length: > 0 } settings && Key is { } key && !string.IsNullOrWhiteSpace(key)
-            ? new AscCredentials(settings.IssuerId.Trim(), settings.KeyId.Trim(), key)
+        Accounts.Read(AccountId) is { Kind: AccountKind.KeyFile } account && account.Id(1).Trim() is { Length: > 0 } keyId
+            ? new AscCredentials(account.Id(0).Trim(), keyId, account.Secret)
             : null;
 
-    private string? Key
+    public void Choose(string? accountId)
     {
-        get
+        if (Current.AccountId == accountId)
         {
-            if (!_keyRead)
-            {
-                _key = _secrets.Read(KeySecret);
-                _keyRead = true;
-            }
-
-            return _key;
+            return;
         }
-    }
 
-    public void Save(AppStoreConnectSettings settings)
-    {
-        _current = settings;
-        _store.Save(WidgetId, settings);
+        _current = new AppStoreConnectSettings { AccountId = accountId, IssuerId = Current.IssuerId, KeyId = Current.KeyId };
+        _store.Save(WidgetId, _current);
+        TellUse();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void StoreKey(string pem)
+    public void Start()
     {
-        _secrets.Write(KeySecret, pem);
-        _key = pem;
-        _keyRead = true;
-        Changed?.Invoke(this, EventArgs.Empty);
+        HandOver();
+        TellUse();
     }
 
-    public void RemoveKey()
+    private void TellUse() => Accounts.Uses([AccountId], Title);
+
+    private void HandOver()
     {
+        var old = Current;
+        if (old.AccountId is not null || old.KeyId.Trim().Length == 0 || old.IssuerId.Trim().Length == 0)
+        {
+            return;
+        }
+
+        if (_secrets.Read(KeySecret) is not { Length: > 0 } key)
+        {
+            return;
+        }
+
+        var added = Accounts.Add(new AccountDraft
+        {
+            Name = Title,
+            Kind = AccountKind.KeyFile,
+            Secret = key,
+            Ids = [old.IssuerId.Trim(), old.KeyId.Trim()],
+            IdLabels = IdLabels,
+        });
+        if (added.Account is not { } account)
+        {
+            return;
+        }
+
+        _current = new AppStoreConnectSettings { AccountId = account.Id };
+        _store.Save(WidgetId, _current);
         _secrets.Delete(KeySecret);
-        _key = null;
-        _keyRead = true;
-        Changed?.Invoke(this, EventArgs.Empty);
     }
 }
 
@@ -98,8 +124,6 @@ internal sealed class AscWidgetSettings(AscSettingsSource source, AscClient clie
 
 public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
 {
-    internal const int MaxKeyFileLength = 16 * 1024;
-
     internal static readonly Uri KeysPage = new("https://appstoreconnect.apple.com/access/integrations/api");
 
     private readonly AscSettingsSource _source;
@@ -107,29 +131,7 @@ public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
     private readonly IOverlayCommands? _commands;
 
     [ObservableProperty]
-    private bool _isFormOpen;
-
-    [ObservableProperty]
-    private string _issuerId;
-
-    [ObservableProperty]
-    private string? _issuerIdError;
-
-    [ObservableProperty]
-    private string _keyId;
-
-    [ObservableProperty]
-    private string? _keyIdError;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyText))]
-    private bool _hasKey;
-
-    [ObservableProperty]
-    private string? _keyMessage;
-
-    [ObservableProperty]
-    private bool _keyMessageIsError;
+    private string? _accountId;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionText), nameof(IsConnected))]
@@ -148,20 +150,24 @@ public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
         _source = source;
         _client = client;
         _commands = commands;
-        var current = source.Current;
-        _issuerId = current.IssuerId;
-        _keyId = current.KeyId;
-        _hasKey = source.HasKey;
-        _isFormOpen = source.Credentials is null;
+        _accountId = source.AccountId;
     }
 
     public Task Testing { get; private set; } = Task.CompletedTask;
 
+    public IMeerkatAccounts Accounts => _source.Accounts;
+
+    public IReadOnlyList<string> IdLabels => AscSettingsSource.IdLabels;
+
+    public string Purpose => "App Store Connect reads review results, builds and Xcode Cloud runs with this account.";
+
     public bool CanOpenKeysPage => _commands is not null;
+
+    public bool HasAccount => _source.HasAccount;
 
     public string ConnectionText => IsTesting
         ? "Connecting …"
-        : TestResult ?? (_source.Credentials is null ? "Not set up" : "Not tested yet");
+        : TestResult ?? (HasAccount ? "Not tested yet" : "No account chosen");
 
     public bool IsConnected => !IsTesting && !TestFailed && TestResult is not null;
 
@@ -173,124 +179,33 @@ public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
         }
     }
 
-    public string KeyText => HasKey ? "A key is stored in the keychain. Choose another file to replace it." : "No key yet.";
-
-    internal void UseKeyFile(string fileName, string content)
+    partial void OnAccountIdChanged(string? value)
     {
+        _source.Choose(value);
+        TestFailed = false;
         TestResult = null;
-        if (content.Length > MaxKeyFileLength)
+        OnPropertyChanged(nameof(HasAccount));
+        OnPropertyChanged(nameof(ConnectionText));
+        TestConnectionCommand.NotifyCanExecuteChanged();
+        if (_source.Credentials is not null)
         {
-            ShowKeyMessage("This file is too large to be a key. Choose the .p8 file App Store Connect gave you.", isError: true);
-            return;
-        }
-
-        if (AscKey.Check(content) is { } problem)
-        {
-            ShowKeyMessage(problem, isError: true);
-            return;
-        }
-
-        if (KeyIdFromFileName(fileName) is { } keyId && (KeyId.Trim().Length == 0 || KeyIdError is not null))
-        {
-            KeyId = keyId;
-        }
-
-        try
-        {
-            _source.StoreKey(content.Trim());
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            ShowKeyMessage($"The key could not be stored: {exception.Message}", isError: true);
-            return;
-        }
-
-        HasKey = true;
-        Untested();
-        ShowKeyMessage($"The key from {fileName} is stored in the keychain. Test the connection to see that it works.", isError: false);
-    }
-
-    internal void ShowKeyMessage(string message, bool isError)
-    {
-        KeyMessage = message;
-        KeyMessageIsError = isError;
-    }
-
-    internal static string? KeyIdFromFileName(string fileName)
-    {
-        const string Prefix = "AuthKey_";
-        const string Suffix = ".p8";
-        if (!fileName.StartsWith(Prefix, StringComparison.Ordinal) || !fileName.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var id = fileName[Prefix.Length..^Suffix.Length];
-        return IsKeyId(id) ? id : null;
-    }
-
-    partial void OnIssuerIdChanged(string value)
-    {
-        var issuer = value.Trim();
-        if (issuer.Length > 0 && !Guid.TryParse(issuer, out _))
-        {
-            IssuerIdError = "An issuer ID looks like 57246542-96fe-1a63-e053-0824d011072a.";
-            return;
-        }
-
-        IssuerIdError = null;
-        var stored = _source.Current;
-        if (stored.IssuerId != issuer)
-        {
-            _source.Save(new AppStoreConnectSettings { IssuerId = issuer, KeyId = stored.KeyId });
-            Untested();
+            Testing = TestConnectionAsync();
         }
     }
-
-    partial void OnKeyIdChanged(string value)
-    {
-        var keyId = value.Trim();
-        if (keyId.Length > 0 && !IsKeyId(keyId))
-        {
-            KeyIdError = "A key ID has letters and digits only, such as 2X9R4HXF34.";
-            return;
-        }
-
-        KeyIdError = null;
-        var stored = _source.Current;
-        if (stored.KeyId != keyId)
-        {
-            _source.Save(new AppStoreConnectSettings { IssuerId = stored.IssuerId, KeyId = keyId });
-            Untested();
-        }
-    }
-
-    [RelayCommand]
-    private void ToggleForm() => IsFormOpen = !IsFormOpen;
 
     [RelayCommand]
     private void OpenKeysPage() => _commands?.OpenUrl(KeysPage);
 
-    [RelayCommand]
-    private void RemoveKey()
-    {
-        _source.RemoveKey();
-        HasKey = false;
-        TestFailed = false;
-        TestResult = null;
-        IsFormOpen = true;
-        ShowKeyMessage("The key was removed from the keychain.", isError: false);
-    }
-
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasAccount))]
     private async Task TestConnectionAsync()
     {
         var credentials = _source.Credentials;
         if (credentials is null)
         {
             TestFailed = true;
-            TestResult = HasKey ? "Enter the key ID first." : "Choose the key file first.";
-            IsFormOpen = true;
+            TestResult = HasAccount
+                ? "The keyring holds no key for this account. Enter it again on the page Accounts."
+                : "Choose an account first.";
             return;
         }
 
@@ -314,13 +229,4 @@ public sealed partial class AppStoreConnectSettingsViewModel : ObservableObject
             IsTesting = false;
         }
     }
-
-    private void Untested()
-    {
-        TestFailed = false;
-        TestResult = null;
-        OnPropertyChanged(nameof(ConnectionText));
-    }
-
-    private static bool IsKeyId(string value) => value.Length > 0 && value.All(char.IsAsciiLetterOrDigit);
 }

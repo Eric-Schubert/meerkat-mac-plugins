@@ -1,6 +1,7 @@
 <UserControl x:Class="EsSoftware.AppStoreConnect.AppStoreConnectSettingsView"
              xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:accounts="using:Meerkat.Abstractions.Accounts">
     <UserControl.Resources>
         <ControlTheme x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -42,81 +43,36 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,3,0,0" />
         </Style>
-        <Style Selector="TextBlock.fieldError">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Margin" Value="0,4,0,0" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="TextBlock.message">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
-        </Style>
-        <Style Selector="TextBlock.message.error">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
-        </Style>
     </UserControl.Styles>
 
     <StackPanel>
-        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="API KEY" Margin="0,4,0,6" HorizontalAlignment="Left" />
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="ACCOUNT" Margin="0,4,0,6" HorizontalAlignment="Left" />
         <Border Classes="card">
             <StackPanel>
-                <DockPanel>
-                    <Button x:Name="ChangeButton" DockPanel.Dock="Right" Theme="{StaticResource LinkButton}" Content="Change" VerticalAlignment="Center" Margin="12,0,0,0"
-                            Command="{Binding ToggleFormCommand}" />
-                    <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="App Store Connect API" FontSize="13" Foreground="{DynamicResource Overlay.Text}" />
-                        <DockPanel Margin="0,2,0,0">
-                            <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Margin="0,4,7,0" VerticalAlignment="Top" Classes="connection"
-                                     Classes.connected="{Binding IsConnected}" Classes.failed="{Binding TestFailed}" />
-                            <TextBlock x:Name="ConnectionText" Classes="connectionStatus" Classes.failed="{Binding TestFailed}" FontSize="11" TextWrapping="Wrap"
-                                       Text="{Binding ConnectionText}" />
-                        </DockPanel>
-                    </StackPanel>
+                <accounts:AccountInput x:Name="AccountBox" Kind="KeyFile" IdLabels="{Binding IdLabels}" Purpose="{Binding Purpose}"
+                                       Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
+                <DockPanel Margin="0,12,0,0">
+                    <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" VerticalAlignment="Center" Margin="12,0,0,0"
+                            Command="{Binding TestConnectionCommand}" />
+                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center" Classes="connection"
+                             Classes.connected="{Binding IsConnected}" Classes.failed="{Binding TestFailed}" />
+                    <TextBlock x:Name="ConnectionText" Classes="connectionStatus" Classes.failed="{Binding TestFailed}" FontSize="11" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Text="{Binding ConnectionText}" />
                 </DockPanel>
+                <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" TextTrimming="None" Margin="0,10,0,0"
+                           Text="Meerkat sends requests signed with the key to api.appstoreconnect.apple.com and nowhere else." />
+            </StackPanel>
+        </Border>
 
-                <StackPanel x:Name="Form" Margin="0,14,0,2" IsVisible="{Binding IsFormOpen}">
-                    <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="How to get a key" />
-                    <TextBlock Classes="step" Text="1. In App Store Connect, open Users and Access, then Integrations, then Team Keys. Only the account holder or an admin can make team keys." />
-                    <TextBlock Classes="step" Text="2. Generate an API key with the access Developer. Meerkat only reads with it." />
-                    <TextBlock Classes="step" Text="3. Download the key. Apple offers the .p8 file once, so keep it somewhere safe." />
-                    <TextBlock Classes="step" Text="4. Choose that file here, and copy the Issuer ID from the top of the same page." />
-                    <Button x:Name="OpenKeysPageButton" Theme="{StaticResource LinkButton}" Content="Open the API keys in App Store Connect …" FontSize="11"
-                            HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding OpenKeysPageCommand}" IsVisible="{Binding CanOpenKeysPage}" />
-
-                    <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Private key" Margin="0,16,0,0" />
-                    <DockPanel Margin="0,6,0,0">
-                        <Button x:Name="ChooseKeyButton" DockPanel.Dock="Left" Content="Choose key file…" Click="OnChooseKeyFile" />
-                        <TextBlock x:Name="KeyText" Text="{Binding KeyText}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource Overlay.TextMuted}" />
-                    </DockPanel>
-                    <TextBlock Classes="message" Classes.error="{Binding KeyMessageIsError}" Text="{Binding KeyMessage}" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
-                               IsVisible="{Binding KeyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <Button x:Name="RemoveKeyButton" Theme="{StaticResource LinkButton}" Content="Remove stored key" FontSize="11" HorizontalAlignment="Left" Margin="0,8,0,0"
-                            Command="{Binding RemoveKeyCommand}" IsVisible="{Binding HasKey}" />
-
-                    <Grid ColumnDefinitions="150,*" Margin="0,16,0,0">
-                        <StackPanel Margin="0,0,10,0">
-                            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Key ID" />
-                            <TextBox x:Name="KeyIdBox" Margin="0,6,0,0" FontFamily="{DynamicResource Overlay.MonoFont}" PlaceholderText="2X9R4HXF34"
-                                     Text="{Binding KeyId, UpdateSourceTrigger=LostFocus}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Issuer ID" />
-                            <TextBox x:Name="IssuerIdBox" Margin="0,6,0,0" FontFamily="{DynamicResource Overlay.MonoFont}" PlaceholderText="57246542-96fe-1a63-e053-0824d011072a"
-                                     Text="{Binding IssuerId, UpdateSourceTrigger=LostFocus}" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Classes="fieldError" Text="{Binding KeyIdError}"
-                               IsVisible="{Binding KeyIdError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="fieldError" Text="{Binding IssuerIdError}"
-                               IsVisible="{Binding IssuerIdError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0"
-                               Text="The key ID is part of the file name and filled in from it. Leave the Issuer ID empty for an individual key, which has none." />
-
-                    <Button x:Name="TestButton" Content="Test connection" HorizontalAlignment="Left" Margin="0,16,0,0" Command="{Binding TestConnectionCommand}" />
-                    <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" TextTrimming="None" Margin="0,10,0,0"
-                               Text="The key stays in the keychain of this Mac, never in the settings file. Meerkat sends requests signed with it to api.appstoreconnect.apple.com and nowhere else." />
-                </StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="HOW TO GET A KEY" Margin="0,16,0,6" HorizontalAlignment="Left" />
+        <Border Classes="card">
+            <StackPanel x:Name="Steps">
+                <TextBlock Classes="step" Margin="0" Text="1. In App Store Connect, open Users and Access, then Integrations, then Team Keys. Only the account holder or an admin can make team keys." />
+                <TextBlock Classes="step" Text="2. Generate an API key with the access Developer. Meerkat only reads with it." />
+                <TextBlock Classes="step" Text="3. Download the key. Apple offers the .p8 file once, so keep it somewhere safe." />
+                <TextBlock Classes="step" Text="4. Above, choose New account, then that file. The Issuer ID stands at the top of the same page, the Key ID beside the key." />
+                <Button x:Name="OpenKeysPageButton" Theme="{StaticResource LinkButton}" Content="Open the API keys in App Store Connect …" FontSize="11"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding OpenKeysPageCommand}" IsVisible="{Binding CanOpenKeysPage}" />
             </StackPanel>
         </Border>
     </StackPanel>

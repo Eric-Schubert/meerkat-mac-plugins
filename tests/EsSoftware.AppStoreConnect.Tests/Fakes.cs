@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using EsSoftware.MacDev.Tests;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 
 namespace EsSoftware.AppStoreConnect.Tests;
 
@@ -63,6 +64,60 @@ internal sealed class FakeSecretStore : IWidgetSecretStore
     public void Delete(string key) => Secrets.Remove(key);
 }
 
+internal sealed class FakeAccounts : IMeerkatAccounts
+{
+    private readonly List<Account> _accounts = [];
+    private readonly Dictionary<string, string> _secrets = new(StringComparer.Ordinal);
+
+    public event EventHandler? Changed;
+
+    public IReadOnlyList<string?> Used { get; private set; } = [];
+
+    public string? UsedBy { get; private set; }
+
+    public string? AddError { get; set; }
+
+    public IReadOnlyList<Account> All() => [.. _accounts];
+
+    public AccountCredentials? Read(string? accountId) =>
+        _accounts.FirstOrDefault(account => account.Id == accountId) is { } account && _secrets.TryGetValue(account.Id, out var secret)
+            ? new AccountCredentials(account.Kind, secret, account.Ids)
+            : null;
+
+    public AccountAddResult Add(AccountDraft draft)
+    {
+        if (AddError is { } error)
+        {
+            return AccountAddResult.Failed(error);
+        }
+
+        var account = new Account($"account-{_accounts.Count + 1}", draft.Name) { Kind = draft.Kind, Ids = draft.Ids, IdLabels = draft.IdLabels };
+        _accounts.Add(account);
+        _secrets[account.Id] = draft.Secret;
+        Changed?.Invoke(this, EventArgs.Empty);
+        return AccountAddResult.Added(account);
+    }
+
+    public void Uses(IEnumerable<string?> accountIds, string? by = null)
+    {
+        Used = [.. accountIds];
+        UsedBy = by;
+    }
+
+    public void Remove(string accountId)
+    {
+        _accounts.RemoveAll(account => account.Id == accountId);
+        _secrets.Remove(accountId);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void LoseSecret(string accountId)
+    {
+        _secrets.Remove(accountId);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+}
+
 internal sealed class FakeSettingsStore : IWidgetSettingsStore
 {
     public Dictionary<string, string> Stored { get; } = new(StringComparer.Ordinal);
@@ -105,11 +160,12 @@ internal sealed class Harness : IDisposable
         Client = new AscClient(_http, Time);
         if (setUp)
         {
-            SettingsStore.Save(AscSettingsSource.WidgetId, new AppStoreConnectSettings { IssuerId = IssuerId, KeyId = KeyId });
-            Secrets.Write(AscSettingsSource.KeySecret, Key.ExportPkcs8PrivateKeyPem());
+            AccountId = AddAccount(KeyId).Id;
+            SettingsStore.Save(AscSettingsSource.WidgetId, new AppStoreConnectSettings { AccountId = AccountId });
         }
 
-        Settings = new AscSettingsSource(SettingsStore, Secrets);
+        Settings = new AscSettingsSource(SettingsStore, Secrets, Accounts);
+        Settings.Start();
         ViewModel = new AppStoreConnectViewModel(Client, Settings, Commands, new FakeOverlayState(), Time);
     }
 
@@ -118,6 +174,10 @@ internal sealed class Harness : IDisposable
     public FakeAppStoreConnect Server { get; } = new();
 
     public FakeSecretStore Secrets { get; } = new();
+
+    public FakeAccounts Accounts { get; } = new();
+
+    public string? AccountId { get; }
 
     public FakeSettingsStore SettingsStore { get; } = new();
 
@@ -132,6 +192,16 @@ internal sealed class Harness : IDisposable
     public AppStoreConnectViewModel ViewModel { get; }
 
     public AppStoreConnectSettingsViewModel CreateSettingsPage() => new(Settings, Client, Commands);
+
+    public Account AddAccount(string keyId, string name = "Acme team key") =>
+        Accounts.Add(new AccountDraft
+        {
+            Name = name,
+            Kind = AccountKind.KeyFile,
+            Secret = Key.ExportPkcs8PrivateKeyPem(),
+            Ids = [IssuerId, keyId],
+            IdLabels = AscSettingsSource.IdLabels,
+        }).Account!;
 
     public async Task RefreshAsync(TimeSpan? after = null)
     {
