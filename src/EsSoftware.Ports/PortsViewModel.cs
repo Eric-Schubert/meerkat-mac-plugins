@@ -23,6 +23,7 @@ public sealed partial class PortsViewModel : ObservableObject
     private readonly Poller _poller;
     private readonly SinceTracker _missingSince = new();
     private IReadOnlyList<Listener> _listeners = [];
+    private DateTimeOffset _messageAt;
 
     [ObservableProperty]
     private string? _problem;
@@ -86,7 +87,7 @@ public sealed partial class PortsViewModel : ObservableObject
                 Id = FreeActionId,
                 Title = "Free a port",
                 TargetPrompt = "Which port?",
-                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : listener.IsKnown ? null : "Belongs to another user")).ToList())],
+                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : listener.IsSystem ? "Runs for Windows" : listener.IsKnown ? null : "Belongs to another user")).ToList())],
                 Confirm = target => Find(target) is { } listener
                     ? new WidgetActionConfirmation(
                         $"Stop {listener.Command} on port {Number(listener.Port)}?",
@@ -134,7 +135,13 @@ public sealed partial class PortsViewModel : ObservableObject
             Problem = $"The ports could not be read: {exception.Message}";
         }
 
-        CheckedText = $"Checked {_timeProvider.GetLocalNow():HH:mm}";
+        var now = _timeProvider.GetLocalNow();
+        if (Message is not null && now - _messageAt >= Interval)
+        {
+            Message = null;
+        }
+
+        CheckedText = $"Checked {now:HH:mm}";
         Apply();
     }
 
@@ -156,6 +163,11 @@ public sealed partial class PortsViewModel : ObservableObject
         {
             await RefreshAsync(cancellationToken);
             return WidgetActionResult.Success($"Port {Number(port)} is free already");
+        }
+
+        if (listener.IsSystem)
+        {
+            return WidgetActionResult.Failure($"{listener.Command} runs for Windows", "It is part of Windows or one of its services. Stop a service in the Services app.");
         }
 
         var row = Listeners.FirstOrDefault(found => found.Port == port && found.Pid == pid);
@@ -214,12 +226,32 @@ public sealed partial class PortsViewModel : ObservableObject
     private void Open(ListenerRow row) => _commands.OpenUrl(Url(row.Port));
 
     [RelayCommand]
+    private void Ask(ListenerRow row)
+    {
+        Message = null;
+        foreach (var other in Listeners)
+        {
+            other.IsAsking = ReferenceEquals(other, row);
+        }
+    }
+
+    [RelayCommand]
+    private void Keep(ListenerRow row) => row.IsAsking = false;
+
+    [RelayCommand]
     private async Task Free(ListenerRow row)
     {
+        if (!row.IsAsking)
+        {
+            return;
+        }
+
+        row.IsAsking = false;
         Message = null;
         var result = await FreeAsync(row.Port, row.Pid, CancellationToken.None);
         MessageIsError = !result.Succeeded;
         Message = result.Succeeded || result.Detail is null ? result.Message : $"{result.Message}: {result.Detail}";
+        _messageAt = _timeProvider.GetLocalNow();
     }
 
     [RelayCommand]
@@ -297,6 +329,9 @@ public sealed partial class ListenerRow : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    [ObservableProperty]
+    private bool _isAsking;
+
     internal ListenerRow(Listener listener, string? watchedName, IReadOnlyList<int>? ports)
     {
         Port = listener.Port;
@@ -306,7 +341,7 @@ public sealed partial class ListenerRow : ObservableObject
         Detail = ports is null
             ? Describe(listener)
             : $"{ports.Count.ToString(CultureInfo.InvariantCulture)} ports up to {ports.Max().ToString(CultureInfo.InvariantCulture)} · {Describe(listener)}";
-        IsOwn = listener.Pid == Environment.ProcessId || !listener.IsKnown;
+        IsOwn = listener.Pid == Environment.ProcessId || !listener.IsKnown || listener.IsSystem;
     }
 
     public int Port { get; }

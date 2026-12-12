@@ -84,6 +84,12 @@ public sealed class HomebrewAndPortsViewTests
         Assert.Contains(":5173", texts);
         Assert.Contains("postgres · Postgres", texts);
         Assert.Contains("1 more port from 49152 to 65535", texts);
+        Assert.DoesNotContain("Unsaved work is lost.", texts);
+
+        viewModel.AskCommand.Execute(viewModel.Listeners.Single(row => row.Pid == 501));
+        Headless.Capture(window, "ports-asking");
+
+        Assert.Contains("Unsaved work is lost.", window.Texts());
         window.Close();
     });
 

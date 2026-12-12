@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Avalonia.Threading;
 using Meerkat.Abstractions;
 
@@ -17,6 +18,7 @@ public sealed class WatchedPort
 
     public string Name { get; set; } = string.Empty;
 
+    [JsonIgnore]
     public string PortText => $":{Port.ToString(CultureInfo.InvariantCulture)}";
 }
 

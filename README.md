@@ -29,7 +29,7 @@ page says so and links to [brew.sh](https://brew.sh).
 
 Works without setup on macOS, Linux and Windows. It asks `lsof` on macOS, `ss` on Linux (package `iproute2`) and
 `netstat` on Windows. On Linux and macOS a program of another user is shown without its name and
-cannot be stopped; on Windows the folder a program runs in is not shown. To be told when something you depend on is down, add it under **Ports to
+cannot be stopped; on Windows the folder a program runs in is not shown, and a program that is part of Windows or runs as a service cannot be stopped. To be told when something you depend on is down, add it under **Ports to
 watch** with its port and a name, such as `5432` and `Postgres`. While nothing listens there, the
 status bar shows an error.
 

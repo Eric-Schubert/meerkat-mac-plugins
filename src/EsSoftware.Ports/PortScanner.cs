@@ -11,6 +11,8 @@ internal sealed record Listener(int Port, int Pid, string Command, string? User,
 
     public string? Folder { get; init; }
 
+    public bool IsSystem { get; init; }
+
     public bool IsKnown => Pid != UnknownPid;
 
     public bool IsLocalOnly => Addresses.All(address => address is "[::1]" or "localhost" || address.StartsWith("127.", StringComparison.Ordinal));
@@ -74,6 +76,8 @@ internal sealed class PortScanner
     internal Func<int, string?> FolderOf { get; init; } = LinuxFolder;
 
     internal Func<int, bool> IsRunning { get; init; } = ProcessRuns;
+
+    internal Func<int, bool> IsSystem { get; init; } = RunsForWindows;
 
     public Task<IReadOnlyList<Listener>> ListenersAsync(CancellationToken cancellationToken) => _system switch
     {
@@ -155,6 +159,24 @@ internal sealed class PortScanner
         }
     }
 
+    private static bool RunsForWindows(int pid)
+    {
+        if (pid is 0 or 4)
+        {
+            return true;
+        }
+
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.SessionId == 0;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
     private static string? LinuxFolder(int pid)
     {
         try
@@ -224,7 +246,9 @@ internal sealed class PortScanner
             throw new InvalidOperationException($"netstat failed: {result.Explain()}");
         }
 
-        return NetstatParser.ParseListeners(result.Output, NameOf);
+        return NetstatParser.ParseListeners(result.Output, NameOf)
+            .Select(listener => IsSystem(listener.Pid) ? listener with { IsSystem = true } : listener)
+            .ToList();
     }
 }
 

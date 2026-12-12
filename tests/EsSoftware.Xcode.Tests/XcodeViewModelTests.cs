@@ -376,7 +376,7 @@ public sealed class XcodeViewModelTests : IDisposable
         Assert.Equal("Unable to delete devices.", result.Detail);
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Emptying_DerivedData_measures_again_and_clears_the_warning()
     {
         using var outside = new TempFolder();

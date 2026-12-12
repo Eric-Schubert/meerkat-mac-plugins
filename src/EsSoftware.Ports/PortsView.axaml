@@ -73,9 +73,14 @@
                                     <TextBlock Text="{Binding Command}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Detail}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}">
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsAsking}">
                                     <Button Content="Open" Command="{Binding #Root.DataContext.OpenCommand}" CommandParameter="{Binding}" />
-                                    <Button Content="Stop" IsVisible="{Binding !IsOwn}" Command="{Binding #Root.DataContext.FreeCommand}" CommandParameter="{Binding}" />
+                                    <Button Content="Stop" IsVisible="{Binding !IsOwn}" Command="{Binding #Root.DataContext.AskCommand}" CommandParameter="{Binding}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsVisible="{Binding IsAsking}">
+                                    <TextBlock Text="Unsaved work is lost." VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <Button Content="Keep" Command="{Binding #Root.DataContext.KeepCommand}" CommandParameter="{Binding}" />
+                                    <Button Content="Stop it" Foreground="{DynamicResource Overlay.Danger}" Command="{Binding #Root.DataContext.FreeCommand}" CommandParameter="{Binding}" />
                                 </StackPanel>
                             </Grid>
                         </Border>

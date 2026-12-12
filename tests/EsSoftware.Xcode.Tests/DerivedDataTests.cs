@@ -47,7 +47,7 @@ public sealed class DerivedDataTests
         Assert.Equal(["Project7", "Project6", "Project5", "Project4", "Project3"], usage.Projects.Select(project => project.Name));
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Asks_du_about_each_entry_but_not_about_links()
     {
         using var root = new TempFolder();
@@ -66,7 +66,7 @@ public sealed class DerivedDataTests
         Assert.Equal([new DerivedDataProject("Packbay", 4096)], usage.Projects);
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Measures_a_real_folder_without_following_links_and_past_what_it_cannot_read()
     {
         using var root = new TempFolder();
@@ -134,7 +134,7 @@ public sealed class DerivedDataTests
     public void Takes_the_project_name_from_the_folder(string folder, string? expected) =>
         Assert.Equal(expected, DerivedData.ProjectName(folder));
 
-    [Fact]
+    [UnixFact]
     public void Emptying_removes_the_contents_but_keeps_the_folder_and_what_links_point_to()
     {
         using var root = new TempFolder();
@@ -157,7 +157,7 @@ public sealed class DerivedDataTests
         Assert.Equal(200, new FileInfo(kept).Length);
     }
 
-    [Fact]
+    [UnixFact]
     public void Emptying_says_what_could_not_be_removed()
     {
         using var root = new TempFolder();

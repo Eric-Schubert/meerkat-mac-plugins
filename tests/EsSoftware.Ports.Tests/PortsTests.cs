@@ -291,7 +291,7 @@ public sealed class PortsTests
                 alive = false;
                 return new CommandResult(0, "SUCCESS", string.Empty);
             });
-        var scanner = new PortScanner(runner, PortSystem.Windows, "netstat.exe", "taskkill.exe") { NameOf = _ => "node", IsRunning = _ => alive };
+        var scanner = new PortScanner(runner, PortSystem.Windows, "netstat.exe", "taskkill.exe") { NameOf = _ => "node", IsRunning = _ => alive, IsSystem = _ => false };
         var viewModel = new PortsViewModel(scanner, new PortsSettingsSource(new MemorySettingsStore()), new FakeOverlayState(), new FakeCommands(), TimeProvider.System)
         {
             StopPollDelay = TimeSpan.Zero,
@@ -303,6 +303,68 @@ public sealed class PortsTests
         Assert.True(result.Succeeded);
         Assert.Equal("Port 5173 is free", result.Message);
     }
+
+    [Fact]
+    public async Task On_Windows_a_program_that_runs_for_the_system_is_shown_but_not_stopped()
+    {
+        var runner = new FakeCommandRunner()
+            .Answer("netstat.exe -ano", "  TCP    0.0.0.0:445   0.0.0.0:0   LISTENING   4\n  TCP    127.0.0.1:5173   0.0.0.0:0   LISTENING   8120\n");
+        var scanner = new PortScanner(runner, PortSystem.Windows, "netstat.exe", "taskkill.exe") { NameOf = pid => pid == 4 ? "System" : "node", IsSystem = pid => pid == 4 };
+        var viewModel = new PortsViewModel(scanner, new PortsSettingsSource(new MemorySettingsStore()), new FakeOverlayState(), new FakeCommands(), TimeProvider.System);
+
+        await viewModel.RefreshAsync(CancellationToken.None);
+        var result = await viewModel.FreeAsync(445, 4, CancellationToken.None);
+
+        Assert.Equal([true, false], viewModel.Listeners.Select(row => row.IsOwn));
+        Assert.False(result.Succeeded);
+        Assert.Equal("System runs for Windows", result.Message);
+        Assert.DoesNotContain(runner.Calls, call => call.StartsWith("taskkill.exe", StringComparison.Ordinal));
+        var targets = viewModel.Actions.Single(action => action.Id == PortsViewModel.FreeActionId).Targets!().Single().Targets;
+        Assert.Equal(["Runs for Windows", null], targets.Select(target => target.Unavailable));
+    }
+
+    [Fact]
+    public async Task Stop_in_the_list_asks_first_and_its_message_goes_away_again()
+    {
+        var freed = false;
+        var runner = Runner(() => freed)
+            .Answer("kill -TERM 501", () =>
+            {
+                freed = true;
+                return new CommandResult(0, string.Empty, string.Empty);
+            })
+            .Answer("kill -0 501", () => new CommandResult(freed ? 1 : 0, string.Empty, string.Empty));
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero));
+        var (viewModel, _, _) = Create(runner, time);
+        await viewModel.RefreshAsync(CancellationToken.None);
+        var row = viewModel.Listeners.Single(found => found.Pid == 501);
+
+        await viewModel.FreeCommand.ExecuteAsync(row);
+        Assert.DoesNotContain("kill -TERM 501", runner.Calls);
+
+        viewModel.AskCommand.Execute(row);
+        Assert.True(row.IsAsking);
+        viewModel.KeepCommand.Execute(row);
+        Assert.False(row.IsAsking);
+        Assert.DoesNotContain("kill -TERM 501", runner.Calls);
+
+        viewModel.AskCommand.Execute(row);
+        await viewModel.FreeCommand.ExecuteAsync(row);
+        Assert.Contains("kill -TERM 501", runner.Calls);
+        Assert.Equal("Port 5173 is free", viewModel.Message);
+
+        time.Now += TimeSpan.FromSeconds(5);
+        await viewModel.RefreshAsync(CancellationToken.None);
+        Assert.Equal("Port 5173 is free", viewModel.Message);
+
+        time.Now += TimeSpan.FromSeconds(20);
+        await viewModel.RefreshAsync(CancellationToken.None);
+        Assert.Null(viewModel.Message);
+    }
+
+    [Fact]
+    public void A_watched_port_is_saved_with_its_number_and_name_only() =>
+        Assert.Equal("""{"Port":5432,"Name":"Postgres"}""", System.Text.Json.JsonSerializer.Serialize(new WatchedPort { Port = 5432, Name = "Postgres" }));
 
     [Theory]
     [InlineData("32768\t60999\n", 32768, 60999)]
@@ -319,11 +381,11 @@ public sealed class PortsTests
             .Answer("lsof -a -d cwd -p 77,900,910 -Fpn", Folders);
     }
 
-    private static (PortsViewModel ViewModel, PortsSettingsSource Settings, FakeCommands Commands) Create(FakeCommandRunner runner)
+    private static (PortsViewModel ViewModel, PortsSettingsSource Settings, FakeCommands Commands) Create(FakeCommandRunner runner, TimeProvider? timeProvider = null)
     {
         var settings = new PortsSettingsSource(new MemorySettingsStore());
         var commands = new FakeCommands();
-        var viewModel = new PortsViewModel(new PortScanner(runner, PortSystem.MacOS, "/usr/sbin/lsof", "/bin/kill"), settings, new FakeOverlayState(), commands, TimeProvider.System)
+        var viewModel = new PortsViewModel(new PortScanner(runner, PortSystem.MacOS, "/usr/sbin/lsof", "/bin/kill"), settings, new FakeOverlayState(), commands, timeProvider ?? TimeProvider.System)
         {
             StopPollDelay = TimeSpan.Zero,
         };

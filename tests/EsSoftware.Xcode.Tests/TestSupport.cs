@@ -59,3 +59,14 @@ internal sealed class TempFolder : IDisposable
         }
     }
 }
+
+internal sealed class UnixFactAttribute : Xunit.FactAttribute
+{
+    public UnixFactAttribute()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Skip = "Needs symbolic links and Unix file modes.";
+        }
+    }
+}
