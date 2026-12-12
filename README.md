@@ -82,7 +82,7 @@ files below `~/Library/Developer`, and send nothing anywhere.
 ## Install
 
 In the settings of Meerkat, open *Plugins*, show the list of available plugins and press *Install*
-next to the ones you want. They are loaded when Meerkat starts the next time. Needs Meerkat 2.8 or
+next to the ones you want. They are loaded when Meerkat starts the next time. Needs Meerkat 2.10 or
 later.
 
 Homebrew services, Xcode and Signing name macOS only: they are about things only a Mac has (Xcode,
