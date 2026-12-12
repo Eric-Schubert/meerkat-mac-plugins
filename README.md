@@ -1,6 +1,7 @@
 # Meerkat plugins for Mac developers
 
-Five plugins for [Meerkat](https://github.com/dominique-boerner/meerkat) on macOS. Each is a
+Five plugins for [Meerkat](https://github.com/dominique-boerner/meerkat). Three are about things
+only a Mac has; **Ports** and **App Store Connect** run on macOS, Linux and Windows. Each is a
 plugin of its own: install only the ones you want.
 
 | Plugin | What it watches | What it can change |
@@ -71,11 +72,11 @@ well. It has no Issuer ID: leave that field empty.
 A key that version 1.1 stored is handed over to an account named *App Store Connect* the first
 time the plugin starts. Needs Meerkat with the contracts 2.5.
 
-## What leaves your Mac
+## What leaves your computer
 
 Only App Store Connect talks to the internet: it sends requests signed with your API key to
-`api.appstoreconnect.apple.com`. Meerkat keeps the key in your keychain with the account, never in
-its settings file. The other four plugins run `brew`, `lsof`, `kill`, `xcrun simctl`, `security` and read
+`api.appstoreconnect.apple.com`. Meerkat keeps the key with the account where the system keeps
+secrets (the keychain on macOS), never in its settings file. The other four plugins run `brew`, `lsof`, `kill`, `xcrun simctl`, `security` and read
 files below `~/Library/Developer`, and send nothing anywhere.
 
 ## Install
@@ -84,8 +85,8 @@ In the settings of Meerkat, open *Plugins*, show the list of available plugins a
 next to the ones you want. They are loaded when Meerkat starts the next time. Needs Meerkat 2.8 or
 later.
 
-The plugins name macOS only: they are about things only a Mac has (Xcode, the keychain, signing for
-Apple platforms) or were only tried there (Homebrew, `lsof`).
+Homebrew services, Xcode and Signing name macOS only: they are about things only a Mac has (Xcode,
+the keychain, signing for Apple platforms) or were only tried there (Homebrew).
 
 ## Build from source
 
