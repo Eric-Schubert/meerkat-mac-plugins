@@ -317,10 +317,10 @@ public sealed class PortsTests
 
         Assert.Equal([true, false], viewModel.Listeners.Select(row => row.IsOwn));
         Assert.False(result.Succeeded);
-        Assert.Equal("System runs for Windows", result.Message);
+        Assert.Equal("System is part of Windows or a service", result.Message);
         Assert.DoesNotContain(runner.Calls, call => call.StartsWith("taskkill.exe", StringComparison.Ordinal));
         var targets = viewModel.Actions.Single(action => action.Id == PortsViewModel.FreeActionId).Targets!().Single().Targets;
-        Assert.Equal(["Runs for Windows", null], targets.Select(target => target.Unavailable));
+        Assert.Equal(["Part of Windows or a service", null], targets.Select(target => target.Unavailable));
     }
 
     [Fact]

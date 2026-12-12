@@ -87,7 +87,7 @@ public sealed partial class PortsViewModel : ObservableObject
                 Id = FreeActionId,
                 Title = "Free a port",
                 TargetPrompt = "Which port?",
-                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : listener.IsSystem ? "Runs for Windows" : listener.IsKnown ? null : "Belongs to another user")).ToList())],
+                Targets = () => [new WidgetActionTargetGroup("Listening ports", _listeners.Select(listener => Target(listener, listener.Pid == Environment.ProcessId ? "This is Meerkat" : listener.IsSystem ? "Part of Windows or a service" : listener.IsKnown ? null : "Belongs to another user")).ToList())],
                 Confirm = target => Find(target) is { } listener
                     ? new WidgetActionConfirmation(
                         $"Stop {listener.Command} on port {Number(listener.Port)}?",
@@ -167,7 +167,7 @@ public sealed partial class PortsViewModel : ObservableObject
 
         if (listener.IsSystem)
         {
-            return WidgetActionResult.Failure($"{listener.Command} runs for Windows", "It is part of Windows or one of its services. Stop a service in the Services app.");
+            return WidgetActionResult.Failure($"{listener.Command} is part of Windows or a service", "Meerkat leaves those alone. Stop a service in the Services app.");
         }
 
         var row = Listeners.FirstOrDefault(found => found.Port == port && found.Pid == pid);

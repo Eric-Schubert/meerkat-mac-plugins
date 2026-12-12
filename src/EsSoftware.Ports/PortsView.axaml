@@ -79,8 +79,8 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsVisible="{Binding IsAsking}">
                                     <TextBlock Text="Unsaved work is lost." VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
-                                    <Button Content="Keep" Command="{Binding #Root.DataContext.KeepCommand}" CommandParameter="{Binding}" />
                                     <Button Content="Stop it" Foreground="{DynamicResource Overlay.Danger}" Command="{Binding #Root.DataContext.FreeCommand}" CommandParameter="{Binding}" />
+                                    <Button Content="Keep" Command="{Binding #Root.DataContext.KeepCommand}" CommandParameter="{Binding}" />
                                 </StackPanel>
                             </Grid>
                         </Border>
